@@ -23,7 +23,6 @@ let ready = null;
 /** Montage en cours : { key, signature, promise, abort }. */
 let job = null;
 let wakeLock = null;
-let cameraAsked = false;
 let autoStart = location.search === QUICK;
 
 // --- Affichage -----------------------------------------------------------------------------
@@ -88,7 +87,7 @@ const save = (day) => store.saveDay(day).catch((error) => tell('Enregistrement i
 async function loadDays() {
   for (const [key, saved] of Object.entries(await store.loadDays().catch(() => ({})))) {
     const day = days[key] ??= saved;
-    Object.assign(day, saved, { sentAt: Math.max(day.sentAt, saved.sentAt) || null });
+    Object.assign(day, saved, { sentAt: (saved.sessions.length && Math.max(day.sentAt, saved.sentAt)) || null });
   }
   today = days[today.key] ??= today;
 }
@@ -299,6 +298,7 @@ function renderSettings() {
   const count = countedSessions(today).length;
   $('filmed').hidden = !count;
   $('filmed-time').textContent = `${duration(filmedTime(today))} en ${count} séance${count > 1 ? 's' : ''}`;
+  $('erase-today').hidden = !today.sessions.length && !today.adjustment;
   $('total').textContent = totalOf(today);
   $('friend').value = settings.friend;
   $('skeleton-on').checked = settings.skeleton;
@@ -317,6 +317,34 @@ function adjust(delta) {
   today.adjustment += delta;
   days[today.key] = today;
   save(today);
+  renderSettings();
+  render();
+}
+
+async function askErase() {
+  await loadDays();
+  const day = today, videos = day.sessions.length;
+  $('erase-text').textContent = `${pushups(totalOf(day))}${videos ? ` et ${videos} vidéo${videos > 1 ? 's' : ''}` : ''} à effacer. Tu ne pourras pas revenir en arrière.${day.sentAt ? ' La vidéo déjà envoyée reste chez ton ami.' : ''}`;
+  $('erase-confirm').onclick = () => erase(day);
+  $('erase').showModal();
+}
+
+async function erase(day) {
+  $('erase').close();
+  if (job?.key === day.key) { // le montage en cours s'arrête avant, pour ne rien réécrire après
+    const { promise, abort } = job;
+    abort.abort();
+    await promise.catch(() => {});
+  }
+  try {
+    await store.eraseDay(day, newDay(day.key));
+  } catch (error) {
+    return tell('La suppression n’a pas marché', error?.message ?? '');
+  }
+  Object.assign(day, newDay(day.key));
+  if (ready?.key === day.key) ready = null;
+  URL.revokeObjectURL($('preview').src);
+  $('preview').removeAttribute('src');
   renderSettings();
   render();
 }
@@ -361,14 +389,23 @@ function change(name, value) {
 
 // --- Premier lancement ---------------------------------------------------------------------
 
-function showGuide() {
+/** Au premier lancement, seulement la caméra et l'écran verrouillé. Depuis les réglages, les deux explications. */
+function showHelp(first) {
+  $('help-title').textContent = first ? 'Deux réglages à faire' : 'Aide';
+  $('help').classList.toggle('first', first);
   $('from-icon').hidden = navigator.standalone !== true;
-  $('guide').hidden = false;
-  $('close-guide').onclick = () => {
-    $('guide').hidden = true;
+  $('help-camera').open = first;
+  $('help-friend').open = false;
+  $('help-friend').hidden = first;
+  $('close-help').textContent = first ? 'Aller à la caméra' : 'Retour';
+  $('close-help').onclick = () => {
+    $('help').hidden = true;
+    if (!first) return openSettings();
     change('guideSeen', true);
-    if (!cameraAsked) openCamera();
+    openCamera();
   };
+  $('help').hidden = false;
+  $('help').scrollTop = 0;
 }
 
 // --- Démarrage -----------------------------------------------------------------------------
@@ -381,7 +418,6 @@ function problem(title, text, retry) {
 }
 
 async function openCamera() {
-  cameraAsked = true;
   if (!isSupported() || !navigator.mediaDevices) {
     return problem('Mets ton iPhone à jour', 'L’app a besoin d’iOS 16.4 ou plus récent. Va dans Réglages › Général › Mise à jour logicielle.', () => location.reload());
   }
@@ -416,9 +452,8 @@ $('minus').onclick = () => adjust(-1);
 $('friend').oninput = (event) => change('friend', event.target.value.trim());
 $('skeleton-on').onchange = (event) => change('skeleton', event.target.checked);
 $('knees-on').onchange = (event) => change('knees', event.target.checked);
-$('open-guide').onclick = () => { $('settings').close(); showGuide(); };
-$('open-friend-guide').onclick = () => { $('settings').close(); $('friend-guide').hidden = false; };
-$('close-friend-guide').onclick = () => { $('friend-guide').hidden = true; openSettings(); };
+$('open-help').onclick = () => { $('settings').close(); showHelp(false); };
+$('erase-today').onclick = askErase;
 $('make-friend-shortcut').onclick = () => { location.href = 'shortcuts://create-shortcut'; };
 $('make-shortcut').onclick = async () => {
   await navigator.clipboard.writeText(location.origin + location.pathname + QUICK).catch(() => {});
@@ -443,5 +478,5 @@ store.purgeVideos([today.key, keyOf(addDays(new Date(), -1))]).catch(() => {});
 
 // Le lancement direct ne vaut que pour cette ouverture, pas si la page se recharge.
 if (autoStart) history.replaceState(null, '', location.pathname);
-if (/iPhone|iPad/.test(navigator.userAgent) && !settings.guideSeen && !autoStart) showGuide();
+if (/iPhone|iPad/.test(navigator.userAgent) && !settings.guideSeen && !autoStart) showHelp(true);
 else openCamera();

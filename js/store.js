@@ -84,6 +84,13 @@ export const deleteSession = (session) => run(['gops', 'keys', 'deltas'], 'readw
 export const loadFinal = (day) => run('finals', 'readonly', (tx) => tx.objectStore('finals').get(day));
 export const saveFinal = (day, final) => run('finals', 'readwrite', (tx) => tx.objectStore('finals').put(final, day));
 
+/** Remet une journée à zéro : ses comptes et ses vidéos s'effacent ensemble, ou pas du tout. */
+export const eraseDay = (day, empty) => run(['days', 'gops', 'keys', 'deltas', 'finals'], 'readwrite', (tx) => {
+  for (const { id } of day.sessions) for (const name of ['gops', 'keys', 'deltas']) tx.objectStore(name).delete(all(id));
+  tx.objectStore('finals').delete(day.key);
+  tx.objectStore('days').put(empty);
+});
+
 /** Efface les vidéos des autres journées. Les comptes, eux, restent toute l'année. */
 export async function purgeVideos(keep) {
   for (const day of Object.values(await loadDays())) {

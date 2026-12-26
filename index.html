@@ -40,32 +40,33 @@
   </footer>
 </main>
 
-<section id="guide" class="screen" hidden>
-  <h2>Deux réglages, une seule fois</h2>
+<section id="help" class="screen" hidden>
+  <h2 id="help-title"></h2>
   <p id="from-icon" hidden>Depuis une icône, l'iPhone redemande la caméra à chaque ouverture. Supprime-la et ouvre plutôt l'app dans Safari.</p>
-  <ol>
-    <li><b>La caméra.</b> Dans la barre d'adresse de Safari, touche le bouton de menu de la page, puis <b>Réglages du site web</b>. Mets <b>Appareil photo</b> sur <b>Autoriser</b>.</li>
-    <li><b>Le bouton sur l'écran verrouillé.</b> Touche ci-dessous. Dans Raccourcis, ajoute l'action <b>Ouvrir l'URL</b>, colle l'adresse et nomme le raccourci <b>Pompes</b>.</li>
-    <li>Appuie longtemps sur l'écran verrouillé, puis <b>Personnaliser</b>. Retire la lampe torche ou l'appareil photo, touche <b>+</b> et choisis ton raccourci.</li>
-  </ol>
-  <button id="make-shortcut" class="main">Copier l'adresse et créer</button>
-  <button id="close-guide" class="link">Aller à la caméra</button>
-</section>
-
-<section id="friend-guide" class="screen" hidden>
-  <h2>Envoyer sans choisir le contact</h2>
-  <p>Avec l'app Messages, un raccourci peut retenir ton ami. À créer une seule fois.</p>
-  <ol>
-    <li>Touche <b>Créer le raccourci</b>, puis ajoute l'action <b>Envoyer un message</b>.</li>
-    <li>Dans <b>Destinataires</b>, choisis ton ami.</li>
-    <li>Touche <b>ⓘ</b> et active <b>Afficher dans la feuille de partage</b>.</li>
-    <li>Touche <b>Message</b>. Au-dessus du clavier, choisis <b>Entrée du raccourci</b> pour la vidéo, puis <b>Presse-papiers</b> pour le texte.</li>
-    <li>Touche la petite flèche à droite de l'action. Si une option <b>Afficher…</b> apparaît, désactive-la : le message partira sans te montrer l'écran d'envoi.</li>
-    <li>Nomme le raccourci <b>Pompes à mon ami</b>.</li>
-  </ol>
-  <p>Ensuite, au moment d'envoyer, touche <b>Pompes à mon ami</b> dans la fenêtre de partage : la vidéo et le texte partent ensemble.</p>
-  <button id="make-friend-shortcut" class="main">Créer le raccourci</button>
-  <button id="close-friend-guide" class="link">Retour</button>
+  <details id="help-camera" name="help">
+    <summary class="row next">Caméra et écran verrouillé</summary>
+    <ol>
+      <li><b>La caméra.</b> Dans la barre d'adresse de Safari, touche le bouton de menu de la page, puis <b>Réglages du site web</b>. Mets <b>Appareil photo</b> sur <b>Autoriser</b>.</li>
+      <li><b>Le bouton sur l'écran verrouillé.</b> Touche ci-dessous. Dans Raccourcis, ajoute l'action <b>Ouvrir l'URL</b>, colle l'adresse et nomme le raccourci <b>Pompes</b>.</li>
+      <li>Appuie longtemps sur l'écran verrouillé, puis <b>Personnaliser</b>. Retire la lampe torche ou l'appareil photo, touche <b>+</b> et choisis ton raccourci.</li>
+    </ol>
+    <button id="make-shortcut" class="main">Copier l'adresse et créer</button>
+  </details>
+  <details id="help-friend" name="help">
+    <summary class="row next">Envoyer sans choisir le contact</summary>
+    <p>Avec l'app Messages, un raccourci peut retenir ton ami. À créer une seule fois.</p>
+    <ol>
+      <li>Touche <b>Créer le raccourci</b>, puis ajoute l'action <b>Envoyer un message</b>.</li>
+      <li>Dans <b>Destinataires</b>, choisis ton ami.</li>
+      <li>Touche <b>ⓘ</b> et active <b>Afficher dans la feuille de partage</b>.</li>
+      <li>Touche <b>Message</b>. Au-dessus du clavier, choisis <b>Entrée du raccourci</b> pour la vidéo, puis <b>Presse-papiers</b> pour le texte.</li>
+      <li>Touche la petite flèche à droite de l'action. Si une option <b>Afficher…</b> apparaît, désactive-la : le message partira sans te montrer l'écran d'envoi.</li>
+      <li>Nomme le raccourci <b>Pompes à mon ami</b>.</li>
+    </ol>
+    <p>Ensuite, au moment d'envoyer, touche <b>Pompes à mon ami</b> dans la fenêtre de partage : la vidéo et le texte partent ensemble.</p>
+    <button id="make-friend-shortcut" class="main">Créer le raccourci</button>
+  </details>
+  <button id="close-help" class="link"></button>
 </section>
 
 <section id="problem" class="screen" hidden>
@@ -112,12 +113,12 @@
       <span class="stepper"><button id="minus" aria-label="Retirer une pompe">−</button><b id="total"></b><button id="plus" aria-label="Ajouter une pompe">+</button></span>
     </div>
     <div class="row" id="filmed"><span>Temps filmé</span><span id="filmed-time"></span></div>
+    <button id="erase-today" class="row danger">Supprimer la séance du jour</button>
   </div>
 
   <h3>Mon ami</h3>
   <div class="card">
     <label class="row"><span>Prénom</span><input id="friend" placeholder="À remplir" autocomplete="off" maxlength="30"></label>
-    <button id="open-friend-guide" class="row next"><span>Envoyer sans choisir le contact<small>Avec un raccourci, pour l'app Messages</small></span></button>
   </div>
 
   <h3>Vidéo</h3>
@@ -126,13 +127,17 @@
     <label class="row"><span>Accepter les genoux au sol<small>Sinon, ces pompes ne comptent pas</small></span><input id="knees-on" type="checkbox" role="switch"></label>
   </div>
 
-  <h3>Mon iPhone</h3>
-  <div class="card">
-    <button id="open-guide" class="row next"><span>Caméra et écran verrouillé<small>Les deux réglages à faire une fois</small></span></button>
-  </div>
-
   <h3>Mon défi</h3>
   <dl id="stats"></dl>
+
+  <button id="open-help" class="main quiet">Aide</button>
+</dialog>
+
+<dialog id="erase">
+  <h2>Supprimer la séance du jour ?</h2>
+  <p id="erase-text"></p>
+  <button id="erase-confirm" class="main danger">Supprimer</button>
+  <button class="link" data-close>Annuler</button>
 </dialog>
 </body>
 </html>

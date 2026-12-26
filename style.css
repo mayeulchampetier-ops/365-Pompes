@@ -1,5 +1,5 @@
 :root {
-  --brand: #ff7329; --done: #5cdb78; --ink: #17120f; --panel: #241d19; --line: #3a312b; --soft: #c9bfb8;
+  --brand: #ff7329; --done: #5cdb78; --ink: #17120f; --panel: #241d19; --line: #3a312b; --stop: #ff6b5e; --soft: #c9bfb8;
   color-scheme: dark;
   font: 400 17px/1.4 system-ui, -apple-system, sans-serif;
 }
@@ -11,6 +11,8 @@ button, input { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
 button:disabled { opacity: .35; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+/* Au doigt, pas de contour : le navigateur entourait le premier bouton de chaque fenêtre. */
+@media (hover: none) { :focus-visible { outline: none; } }
 
 #stage { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between;
   padding: calc(env(safe-area-inset-top) + 14px) max(20px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 14px) max(20px, env(safe-area-inset-left)); }
@@ -23,7 +25,7 @@ button:disabled { opacity: .35; }
 header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 h1 { font-size: 21px; font-weight: 700; }
 #subtitle { font-weight: 600; color: #ffffffcc; font-variant-numeric: tabular-nums; }
-.recording #subtitle { color: #ff6b5e; }
+.recording #subtitle { color: var(--stop); }
 .recording #subtitle::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 5px; background: currentColor; margin-right: 7px; }
 #counter { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .count { font-size: 34px; font-weight: 700; line-height: .95; color: #ffffffcc; }
@@ -56,12 +58,28 @@ i svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-widt
 .screen ol b { color: #fff; }
 .screen .main { max-width: 360px; }
 .screen p { max-width: 340px; color: var(--soft); }
+#help > h2 { margin-top: 0; }
+#help { padding-bottom: 0; }
+#close-help { position: sticky; bottom: 0; width: 100%; padding: 12px 12px calc(env(safe-area-inset-bottom) + 16px); background: var(--ink); } /* la sortie reste visible */
+details { width: 100%; max-width: 420px; border-radius: 18px; background: var(--panel); }
+details > :not(summary) { width: auto; max-width: none; margin: 0 16px 16px; }
+details > .main { display: block; width: calc(100% - 32px); }
+summary { cursor: pointer; list-style: none; font-weight: 600; }
+summary::-webkit-details-marker { display: none; }
+summary.next::after { transform: rotate(135deg); }
+details[open] > summary.next::after { transform: rotate(-45deg); }
+/* Premier lancement : tout tient à l'écran, jusqu'au bouton qui mène à la caméra. */
+.first { padding: 24px 24px 0; gap: 12px; }
+.first summary { display: none; }
+.first details { padding-top: 16px; }
 h2 { font-size: 24px; font-weight: 800; text-wrap: balance; }
 progress { width: 260px; height: 10px; appearance: none; border: 0; border-radius: 5px; overflow: hidden; background: var(--line); }
 progress::-webkit-progress-bar { background: var(--line); }
 progress::-webkit-progress-value { background: var(--brand); }
 
 .main { width: 100%; padding: 15px 24px; border-radius: 16px; background: var(--brand); color: var(--ink); font-weight: 700; }
+.main.quiet { background: var(--panel); color: var(--brand); }
+.main.danger { background: var(--stop); }
 .link { padding: 10px; color: var(--brand); font-weight: 600; }
 
 dialog { margin: auto; width: min(400px, calc(100% - 32px)); max-height: calc(100% - 40px); border: 0; border-radius: 24px; padding: 22px; background: var(--panel); color: #fff; text-align: center; overflow-y: auto; overscroll-behavior: none; }
@@ -73,7 +91,7 @@ dialog > * + * { margin-top: 14px; }
 #preview { width: 100%; border-radius: 14px; background: #000; }
 #ready > #preview { flex: 0 1 48vh; min-height: 90px; }
 #caption { white-space: pre-line; text-align: left; color: var(--soft); }
-#message-text { color: var(--soft); white-space: pre-line; }
+#message-text, #erase-text { color: var(--soft); white-space: pre-line; }
 
 #settings { width: 100%; max-width: 560px; height: 92%; max-height: 92%; margin: auto auto 0; border-radius: 24px 24px 0 0; text-align: left; background: var(--ink); padding: 0 18px calc(env(safe-area-inset-bottom) + 28px); }
 .bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; padding: 22px 4px 10px; background: var(--ink); }
@@ -82,9 +100,11 @@ dialog > * + * { margin-top: 14px; }
 #settings > * + * { margin-top: 0; }
 h3 { font-size: 19px; font-weight: 700; padding: 26px 4px 10px; }
 #send-yesterday { margin-top: 8px; }
+#settings > #open-help { margin-top: 26px; }
 .card { background: var(--panel); border-radius: 18px; overflow: hidden; }
 .row { display: flex; width: 100%; min-height: 60px; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 16px; text-align: left; }
 .row + .row { border-top: 1px solid var(--line); }
+.row.danger { color: var(--stop); }
 .row small { display: block; font-size: 14px; line-height: 1.35; color: var(--soft); margin-top: 2px; }
 .row input:not([type]) { flex: 1; min-width: 0; border: 0; background: none; text-align: right; font-size: 17px; }
 .next::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 4px; border: solid var(--soft); border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); }

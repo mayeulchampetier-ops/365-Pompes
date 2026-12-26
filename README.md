@@ -27,13 +27,14 @@ bouton sur l'écran verrouillé.
 2. Fais tes pompes. Touche-le à nouveau pour souffler ou finir plus tard : tout s'additionne jusqu'à minuit.
 3. Touche l'avion en papier et choisis ton ami dans la fenêtre de partage. La vidéo part
    seule, et le résumé est copié : il n'y a qu'à le coller. Avec Messages, un raccourci peut retenir ton ami et
-   envoyer les deux : **Réglages › Envoyer sans choisir le contact**.
+   envoyer les deux : **Réglages › Aide**.
 
 ## Bon à savoir
 
 - Les vidéos et les comptes restent sur le téléphone. Rien n'est envoyé ailleurs que par le bouton d'envoi.
 - Les pompes sur les genoux ne comptent pas. Pour que l'app les reconnaisse, pose l'iPhone au sol, bien en face.
   Si elle se trompe, un réglage permet de les compter.
+- **Réglages › Supprimer la séance du jour** efface les pompes et les vidéos d'aujourd'hui.
 - Effacer les données de Safari efface les comptes. Safari peut aussi le faire après sept jours sans ouvrir l'app.
 - N'utilise pas la navigation privée : rien n'y est conservé.
 
