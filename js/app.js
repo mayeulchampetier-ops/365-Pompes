@@ -253,8 +253,13 @@ async function present(day) {
   }
 }
 
+/**
+ * La vidéo part seule : avec un texte à côté, un raccourci demande lequel des deux prendre. Le texte
+ * est copié, le raccourci l'ajoute avec sa variable Presse-papiers. Sans copie réussie, pas de
+ * partage : c'est l'ancien contenu du presse-papiers qui partirait.
+ */
 async function share(day, file) {
-  const content = { files: [file], text: captionLines(day).join('\n') };
+  const content = { files: [file] };
   if (!navigator.canShare?.(content)) {
     // Navigateur sans partage de fichiers : on enregistre la vidéo.
     const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
@@ -263,11 +268,12 @@ async function share(day, file) {
     return;
   }
   try {
+    await navigator.clipboard.writeText(captionLines(day).join('\n'));
     await navigator.share(content);
   } catch (error) {
     if (error.name === 'AbortError') return; // partage fermé sans envoyer
     if (error.name === 'NotAllowedError' && !$('ready').open) return present(day); // l'appui a expiré
-    return tell('L’envoi n’a pas marché', error.message);
+    return tell('L’envoi n’a pas marché', error.name === 'NotAllowedError' ? 'Touche encore une fois le bouton Envoyer.' : error.message);
   }
   day.sentAt = Date.now();
   await save(day);
@@ -315,6 +321,39 @@ function adjust(delta) {
   render();
 }
 
+/** Arrivé en haut, tirer encore vers le bas referme la fenêtre. */
+function closeByPulling(sheet) {
+  let start = null, pull = 0;
+  sheet.addEventListener('touchstart', (event) => {
+    const [touch] = event.touches, atTop = sheet.scrollTop <= 1 || event.target.closest('.bar');
+    start = atTop && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY, at: event.timeStamp } : null;
+    pull = 0;
+  }, { passive: true });
+  sheet.addEventListener('touchmove', (event) => {
+    if (!start) return;
+    const x = event.touches[0].clientX - start.x, y = event.touches[0].clientY - start.y;
+    if (!pull && y <= Math.abs(x)) { // vers le haut ou de côté : défilement normal
+      if (x || y) start = null;
+      return;
+    }
+    event.preventDefault();
+    pull = Math.max(1, y);
+    sheet.style.transform = `translateY(${pull}px)`;
+  }, { passive: false });
+  const release = async (event) => {
+    if (!pull) return;
+    const from = pull, speed = from / (event.timeStamp - start.at);
+    const closing = event.type === 'touchend' && (from > 120 || (from > 40 && speed > 0.5));
+    start = null;
+    pull = 0;
+    sheet.style.transform = '';
+    await sheet.animate([{ transform: `translateY(${from}px)` }, { transform: closing ? 'translateY(100%)' : 'none' }], { duration: 200, easing: 'ease-out' }).finished;
+    if (closing) sheet.close();
+  };
+  sheet.addEventListener('touchend', release);
+  sheet.addEventListener('touchcancel', release);
+}
+
 function change(name, value) {
   settings[name] = value;
   store.setSetting(name, value);
@@ -359,6 +398,13 @@ async function openCamera() {
 
 document.querySelectorAll('[data-icon]').forEach((element) => setIcon(element, element.dataset.icon));
 document.querySelectorAll('[data-close]').forEach((button) => { button.onclick = () => button.closest('dialog').close(); });
+closeByPulling($('settings'));
+// Rien ne bouge sous le doigt quand il n'y a rien à faire défiler.
+document.addEventListener('touchmove', (event) => {
+  const page = event.target.closest('dialog, .screen');
+  if (event.touches.length > 1 || event.target === $('preview') || page?.scrollHeight > page?.clientHeight) return;
+  if (event.cancelable) event.preventDefault();
+}, { passive: false });
 document.querySelectorAll('dialog').forEach((dialog) => dialog.addEventListener('close', setPace));
 $('ready').addEventListener('close', () => $('preview').pause());
 $('record').onclick = () => (live ? stop() : start());
@@ -367,7 +413,7 @@ $('send-anyway').onclick = () => { $('incomplete').close(); present(today); };
 $('open-settings').onclick = openSettings;
 $('plus').onclick = () => adjust(1);
 $('minus').onclick = () => adjust(-1);
-$('friend').onchange = (event) => change('friend', event.target.value.trim());
+$('friend').oninput = (event) => change('friend', event.target.value.trim());
 $('skeleton-on').onchange = (event) => change('skeleton', event.target.checked);
 $('knees-on').onchange = (event) => change('knees', event.target.checked);
 $('open-guide').onclick = () => { $('settings').close(); showGuide(); };
