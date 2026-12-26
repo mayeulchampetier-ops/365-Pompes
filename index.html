@@ -33,9 +33,9 @@
   <footer>
     <p id="hint"></p>
     <nav>
-      <button id="open-settings" class="round"><i data-icon="gear"></i><span>Réglages</span></button>
-      <button id="record" class="record" disabled><i data-icon="video"></i><span>Filmer</span></button>
-      <button id="send" class="round" disabled><i data-icon="send"></i><span>Envoyer</span></button>
+      <button id="open-settings" class="round" aria-label="Réglages"><i data-icon="gear"></i></button>
+      <button id="record" class="record" aria-label="Filmer" disabled><i data-icon="video"></i></button>
+      <button id="send" class="round" aria-label="Envoyer" disabled><i data-icon="send"></i></button>
     </nav>
   </footer>
 </main>
@@ -50,6 +50,21 @@
   </ol>
   <button id="make-shortcut" class="main">Copier l'adresse et créer</button>
   <button id="close-guide" class="link">Aller à la caméra</button>
+</section>
+
+<section id="friend-guide" class="screen" hidden>
+  <h2>Envoyer sans choisir le contact</h2>
+  <p>Avec l'app Messages, un raccourci peut retenir ton ami. À créer une seule fois.</p>
+  <ol>
+    <li>Touche <b>Créer le raccourci</b>, puis ajoute l'action <b>Envoyer le message</b>.</li>
+    <li>Dans <b>Destinataires</b>, choisis ton ami.</li>
+    <li>Touche <b>ⓘ</b> et active <b>Afficher dans la feuille de partage</b>.</li>
+    <li>À la place de <b>Message</b>, mets la variable <b>Entrée du raccourci</b>.</li>
+    <li>Déplie l'action et désactive <b>Afficher lors de l'exécution</b>. Nomme le raccourci <b>Pompes à mon ami</b>.</li>
+  </ol>
+  <p>Ensuite, au moment d'envoyer, touche <b>Pompes à mon ami</b> dans la fenêtre de partage : la vidéo part toute seule.</p>
+  <button id="make-friend-shortcut" class="main">Créer le raccourci</button>
+  <button id="close-friend-guide" class="link">Retour</button>
 </section>
 
 <section id="problem" class="screen" hidden>
@@ -85,41 +100,38 @@
 </dialog>
 
 <dialog id="settings">
-  <div class="bar"><h2>Réglages</h2><button class="link" data-close>Fermer</button></div>
+  <div class="bar"><h2>Réglages</h2><button class="link" data-close>OK</button></div>
 
-  <section id="yesterday" hidden>
-    <h3>Hier</h3>
-    <button id="send-yesterday" class="row"></button>
-  </section>
+  <button id="send-yesterday" class="main" hidden></button>
 
-  <section>
-    <h3>Aujourd'hui</h3>
-    <div id="sessions"></div>
-    <div class="row"><span>Total</span><span class="stepper"><button id="minus" aria-label="Retirer une pompe">−</button><b id="total"></b><button id="plus" aria-label="Ajouter une pompe">+</button></span></div>
-    <p class="note">Corrige le total si la caméra s'est trompée. La correction est signalée à ton ami sous la vidéo.</p>
-  </section>
+  <h3>Aujourd'hui</h3>
+  <div class="card">
+    <div class="row">
+      <span>Pompes comptées<small>Corrige en cas d'erreur, ton ami le verra</small></span>
+      <span class="stepper"><button id="minus" aria-label="Retirer une pompe">−</button><b id="total"></b><button id="plus" aria-label="Ajouter une pompe">+</button></span>
+    </div>
+    <div class="row" id="filmed"><span>Temps filmé</span><span id="filmed-time"></span></div>
+  </div>
 
-  <section>
-    <h3>Mon ami</h3>
-    <label class="row"><span>Prénom</span><input id="friend" placeholder="Son prénom" autocomplete="off" maxlength="30"></label>
-    <p class="note">Au moment d'envoyer, touche sa photo en haut de la fenêtre de partage.</p>
-  </section>
+  <h3>Mon ami</h3>
+  <div class="card">
+    <label class="row"><span>Prénom</span><input id="friend" placeholder="À remplir" autocomplete="off" maxlength="30"></label>
+    <button id="open-friend-guide" class="row next"><span>Envoyer sans choisir le contact<small>Avec un raccourci, pour l'app Messages</small></span></button>
+  </div>
 
-  <section>
-    <h3>Mon défi 2027</h3>
-    <dl id="stats"></dl>
-  </section>
+  <h3>Vidéo</h3>
+  <div class="card">
+    <label class="row"><span>Lignes sur le corps<small>Le squelette orange, dans la vidéo</small></span><input id="skeleton-on" type="checkbox" role="switch"></label>
+    <label class="row"><span>Accepter les genoux au sol<small>Sinon, ces pompes ne comptent pas</small></span><input id="knees-on" type="checkbox" role="switch"></label>
+  </div>
 
-  <section>
-    <h3>Vidéo et comptage</h3>
-    <label class="row"><span>Montrer le squelette</span><input id="skeleton-on" type="checkbox"></label>
-    <label class="row"><span>Compter les pompes sur les genoux</span><input id="knees-on" type="checkbox"></label>
-  </section>
+  <h3>Mon iPhone</h3>
+  <div class="card">
+    <button id="open-guide" class="row next"><span>Caméra et écran verrouillé<small>Les deux réglages à faire une fois</small></span></button>
+  </div>
 
-  <section>
-    <h3>Accès rapide</h3>
-    <button id="open-guide" class="row">Caméra et bouton de l'écran verrouillé</button>
-  </section>
+  <h3>Mon défi</h3>
+  <dl id="stats"></dl>
 </dialog>
 </body>
 </html>

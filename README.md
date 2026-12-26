@@ -23,13 +23,14 @@ bouton sur l'écran verrouillé.
 
 ## Chaque jour
 
-1. Pose l'iPhone debout au sol, face à toi, à 1,50 m environ, et touche **Filmer**.
-2. Fais tes pompes. **Pause** pour souffler ou finir plus tard : tout s'additionne jusqu'à minuit.
-3. Touche **Envoyer** et choisis ton ami dans la fenêtre de partage.
+1. Pose l'iPhone debout au sol, face à toi, à 1,50 m environ, et touche le gros bouton orange.
+2. Fais tes pompes. Touche-le à nouveau pour souffler ou finir plus tard : tout s'additionne jusqu'à minuit.
+3. Touche l'avion en papier et choisis ton ami dans la fenêtre de partage. Avec Messages, un raccourci peut
+   retenir ton ami : **Réglages › Envoyer sans choisir le contact**.
 
 ## Bon à savoir
 
-- Les vidéos et les comptes restent sur le téléphone. Rien n'est envoyé ailleurs que par le bouton Envoyer.
+- Les vidéos et les comptes restent sur le téléphone. Rien n'est envoyé ailleurs que par le bouton d'envoi.
 - Les pompes sur les genoux ne comptent pas. Pour que l'app les reconnaisse, pose l'iPhone au sol, bien en face.
   Si elle se trompe, un réglage permet de les compter.
 - Effacer les données de Safari efface les comptes. Safari peut aussi le faire après sept jours sans ouvrir l'app.

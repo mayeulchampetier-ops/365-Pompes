@@ -52,11 +52,11 @@ function render() {
   $('hint').textContent = hint();
 
   setIcon($('record').firstElementChild, live ? 'pause' : 'video');
-  $('record').lastElementChild.textContent = live ? 'Pause' : today.sessions.length ? 'Reprendre' : 'Filmer';
+  $('record').ariaLabel = live ? 'Pause' : today.sessions.length ? 'Reprendre' : 'Filmer';
   $('record').disabled = busy || !status;
   $('open-settings').disabled = Boolean(live) || busy;
   setIcon($('send').firstElementChild, today.sentAt ? 'check' : 'send');
-  $('send').lastElementChild.textContent = today.sentAt ? 'Renvoyer' : 'Envoyer';
+  $('send').ariaLabel = today.sentAt ? 'Renvoyer' : 'Envoyer';
   $('send').disabled = busy || (!live && !today.sessions.length);
 }
 
@@ -70,7 +70,7 @@ function hint() {
   if (busy) return 'Un instant…';
   if (!status) return 'Préparation de la caméra…';
   if (live) return { nobody: 'Je ne te vois pas. Recule un peu.', noHands: 'Je ne vois pas tes mains. Recule un peu.', knees: 'Genoux au sol : cette pompe ne compte pas.' }[status] ?? '';
-  return status !== 'nobody' && status !== 'noHands' ? 'Je te vois ! Appuie sur Filmer.'
+  return status !== 'nobody' && status !== 'noHands' ? 'Je te vois ! Appuie sur le gros bouton.'
     : 'Pose ton iPhone debout au sol, face à toi, à 1,50 m environ.';
 }
 
@@ -279,8 +279,8 @@ async function share(day, file) {
 
 function openSettings() {
   const yesterday = days[keyOf(addDays(dateOf(today.key), -1))];
-  $('yesterday').hidden = !yesterday?.sessions.length || Boolean(yesterday.sentAt) || Boolean(yesterday.purged);
-  if (!$('yesterday').hidden) {
+  $('send-yesterday').hidden = !yesterday?.sessions.length || Boolean(yesterday.sentAt) || Boolean(yesterday.purged);
+  if (!$('send-yesterday').hidden) {
     $('send-yesterday').textContent = `Envoyer la vidéo d’hier (${pushups(totalOf(yesterday))})`;
     $('send-yesterday').onclick = () => { $('settings').close(); present(yesterday); };
   }
@@ -290,21 +290,20 @@ function openSettings() {
 }
 
 function renderSettings() {
-  $('sessions').replaceChildren(...today.sessions.map((s, i) => row(`Séance ${i + 1}`, `${pushups(s.count)} · ${duration(s.duration)}`)));
+  const count = countedSessions(today).length;
+  $('filmed').hidden = !count;
+  $('filmed-time').textContent = `${duration(filmedTime(today))} en ${count} séance${count > 1 ? 's' : ''}`;
   $('total').textContent = totalOf(today);
   $('friend').value = settings.friend;
   $('skeleton-on').checked = settings.skeleton;
   $('knees-on').checked = settings.knees;
   const stats = statsOf(days, new Date());
-  $('stats').replaceChildren(...[['Jours réussis', stats.done], ['Série en cours', stats.streak], ['Jours ratés', stats.missed], ['Pompes au total', stats.total]]
-    .map(([name, value]) => row(name, value, 'dt', 'dd')));
-}
-
-function row(name, value, first = 'span', second = 'span') {
-  const line = document.createElement('div');
-  line.className = 'row';
-  line.append(Object.assign(document.createElement(first), { textContent: name }), Object.assign(document.createElement(second), { textContent: value }));
-  return line;
+  $('stats').replaceChildren(...[['Jours réussis', stats.done], ['Jours d’affilée', stats.streak], ['Jours ratés', stats.missed], ['Pompes au total', stats.total]]
+    .map(([name, value]) => {
+      const tile = document.createElement('div');
+      tile.append(Object.assign(document.createElement('dt'), { textContent: name }), Object.assign(document.createElement('dd'), { textContent: value }));
+      return tile;
+    }));
 }
 
 function adjust(delta) {
@@ -372,6 +371,9 @@ $('friend').onchange = (event) => change('friend', event.target.value.trim());
 $('skeleton-on').onchange = (event) => change('skeleton', event.target.checked);
 $('knees-on').onchange = (event) => change('knees', event.target.checked);
 $('open-guide').onclick = () => { $('settings').close(); showGuide(); };
+$('open-friend-guide').onclick = () => { $('settings').close(); $('friend-guide').hidden = false; };
+$('close-friend-guide').onclick = () => { $('friend-guide').hidden = true; openSettings(); };
+$('make-friend-shortcut').onclick = () => { location.href = 'shortcuts://create-shortcut'; };
 $('make-shortcut').onclick = async () => {
   await navigator.clipboard.writeText(location.origin + location.pathname + QUICK).catch(() => {});
   location.href = 'shortcuts://create-shortcut';
