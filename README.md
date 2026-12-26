@@ -18,7 +18,7 @@ redemande la caméra à chaque ouverture ([limite connue](https://bugs.webkit.or
 3. Appuie longtemps sur l'écran verrouillé, puis **Personnaliser**. Retire la lampe torche ou l'appareil
    photo, touche **+** et choisis le raccourci.
 
-Ce bouton ouvre l'app et lance la vidéo directement. Sous iOS 16.4 et 17, l'app marche aussi, mais sans
+Ce bouton ouvre l'app sur la caméra, prête à filmer. Sous iOS 16.4 et 17, l'app marche aussi, mais sans
 bouton sur l'écran verrouillé.
 
 ## Chaque jour

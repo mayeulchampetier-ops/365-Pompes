@@ -7,8 +7,6 @@ import * as store from './store.js';
 import { isSupported } from './video.js';
 
 const $ = (id) => document.getElementById(id);
-/** L'adresse du raccourci : elle lance la vidéo dès l'ouverture. */
-const QUICK = '?filmer';
 
 const camera = new Camera($('video'), $('skeleton'));
 let days = {};
@@ -23,7 +21,6 @@ let ready = null;
 /** Montage en cours : { key, signature, promise, abort }. */
 let job = null;
 let wakeLock = null;
-let autoStart = location.search === QUICK;
 
 // --- Affichage -----------------------------------------------------------------------------
 
@@ -161,10 +158,8 @@ camera.onRep = (time) => {
   render();
 };
 camera.onStatus = (value) => {
-  const first = !status;
   status = value;
   render();
-  if (first && autoStart && totalOf(today) < goalFor(dateOf(today.key))) start();
 };
 
 setInterval(() => {
@@ -456,7 +451,7 @@ $('open-help').onclick = () => { $('settings').close(); showHelp(false); };
 $('erase-today').onclick = askErase;
 $('make-friend-shortcut').onclick = () => { location.href = 'shortcuts://create-shortcut'; };
 $('make-shortcut').onclick = async () => {
-  await navigator.clipboard.writeText(location.origin + location.pathname + QUICK).catch(() => {});
+  await navigator.clipboard.writeText(location.origin + location.pathname).catch(() => {});
   location.href = 'shortcuts://create-shortcut';
 };
 
@@ -476,7 +471,7 @@ for (const name of Object.keys(settings)) settings[name] = (await store.getSetti
 render();
 store.purgeVideos([today.key, keyOf(addDays(new Date(), -1))]).catch(() => {});
 
-// Le lancement direct ne vaut que pour cette ouverture, pas si la page se recharge.
-if (autoStart) history.replaceState(null, '', location.pathname);
-if (/iPhone|iPad/.test(navigator.userAgent) && !settings.guideSeen && !autoStart) showHelp(true);
+// Les premiers raccourcis ouvrent « ?filmer », qui lançait la vidéo : l'adresse est juste nettoyée.
+if (location.search) history.replaceState(null, '', location.pathname);
+if (/iPhone|iPad/.test(navigator.userAgent) && !settings.guideSeen) showHelp(true);
 else openCamera();
