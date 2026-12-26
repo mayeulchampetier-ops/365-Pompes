@@ -1,12 +1,8 @@
-// Fait marcher l'app sans réseau, et affiche le rappel de 20 h.
-import { keyOf, newDay } from './js/challenge.js';
-import { reminder } from './js/messages.js';
-import { getSetting, loadDay } from './js/store.js';
-
-const CACHE = 'pompes365-v1';
+// Fait marcher l'app sans réseau.
+const CACHE = 'pompes365-v2';
 const FILES = [
   './', 'style.css', 'manifest.webmanifest', 'icons/180.png', 'icons/192.png',
-  ...['app', 'camera', 'challenge', 'config', 'counter', 'hud', 'icons', 'messages', 'montage', 'plan', 'push', 'recorder', 'store', 'video'].map((n) => `js/${n}.js`),
+  ...['app', 'camera', 'challenge', 'counter', 'hud', 'icons', 'messages', 'montage', 'plan', 'recorder', 'store', 'video'].map((n) => `js/${n}.js`),
   'vendor/mp4-muxer.mjs', 'vendor/mediapipe/vision_bundle.mjs', 'vendor/mediapipe/vision_wasm_internal.js',
   'vendor/mediapipe/vision_wasm_internal.wasm', 'vendor/mediapipe/pose_landmarker_lite.task',
 ];
@@ -43,16 +39,3 @@ async function keep(request, response) {
   if (response.ok && response.status === 200) await (await caches.open(CACHE)).put(request, response.clone());
   return response;
 }
-
-self.addEventListener('push', (event) => {
-  event.waitUntil((async () => {
-    const key = keyOf(new Date());
-    const day = (await loadDay(key).catch(() => null)) ?? newDay(key);
-    const { title, body } = reminder(day, await getSetting('friend').catch(() => ''));
-    await self.registration.showNotification(title, { body, icon: 'icons/192.png', tag: 'rappel' });
-  })());
-});
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  event.waitUntil(self.clients.matchAll({ type: 'window' }).then(([client]) => client?.focus() ?? self.clients.openWindow('./')));
-});

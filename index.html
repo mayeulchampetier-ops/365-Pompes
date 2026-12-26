@@ -7,9 +7,6 @@
 <meta name="description" content="Une pompe de plus chaque jour, jusqu'à 365.">
 <meta name="theme-color" content="#17120f">
 <meta name="robots" content="noindex">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Pompes 365">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/192.png">
 <link rel="apple-touch-icon" href="icons/180.png">
@@ -43,16 +40,16 @@
   </footer>
 </main>
 
-<section id="install" class="screen" hidden>
-  <img src="icons/192.png" alt="" width="88" height="88">
-  <h2>Installe Pompes 365</h2>
+<section id="guide" class="screen" hidden>
+  <h2>Deux réglages, une seule fois</h2>
+  <p id="from-icon" hidden>Depuis une icône, l'iPhone redemande la caméra à chaque ouverture. Supprime-la et ouvre plutôt l'app dans Safari.</p>
   <ol>
-    <li>Ouvre cette page dans <b>Safari</b>.</li>
-    <li>Touche le bouton <b>Partager</b> <i data-icon="share"></i></li>
-    <li>Choisis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li>
-    <li>Ouvre l'app depuis sa nouvelle icône.</li>
+    <li><b>La caméra.</b> Dans la barre d'adresse de Safari, touche le bouton de menu de la page, puis <b>Réglages du site web</b>. Mets <b>Appareil photo</b> sur <b>Autoriser</b>.</li>
+    <li><b>Le bouton sur l'écran verrouillé.</b> Touche ci-dessous. Dans Raccourcis, ajoute l'action <b>Ouvrir l'URL</b>, colle l'adresse et nomme le raccourci <b>Pompes</b>.</li>
+    <li>Appuie longtemps sur l'écran verrouillé, puis <b>Personnaliser</b>. Retire la lampe torche ou l'appareil photo, touche <b>+</b> et choisis ton raccourci.</li>
   </ol>
-  <button id="skip-install" class="link">Continuer sans installer</button>
+  <button id="make-shortcut" class="main">Copier l'adresse et créer</button>
+  <button id="close-guide" class="link">Aller à la caméra</button>
 </section>
 
 <section id="problem" class="screen" hidden>
@@ -105,7 +102,7 @@
   <section>
     <h3>Mon ami</h3>
     <label class="row"><span>Prénom</span><input id="friend" placeholder="Son prénom" autocomplete="off" maxlength="30"></label>
-    <p class="note">Il apparaît dans les rappels. Au moment d'envoyer, touche sa photo en haut de la fenêtre de partage.</p>
+    <p class="note">Au moment d'envoyer, touche sa photo en haut de la fenêtre de partage.</p>
   </section>
 
   <section>
@@ -116,23 +113,11 @@
   <section>
     <h3>Vidéo</h3>
     <label class="row"><span>Montrer le squelette</span><input id="skeleton-on" type="checkbox"></label>
-    <label class="row"><span>Filmer dès l'ouverture</span><input id="auto-start" type="checkbox"></label>
-    <p class="note">Avec « Filmer dès l'ouverture », toucher l'icône lance directement la vidéo.</p>
-  </section>
-
-  <section id="reminders">
-    <h3>Rappel de 20 h</h3>
-    <button id="enable-push" class="row">Activer les rappels</button>
-    <p id="push-note" class="note"></p>
   </section>
 
   <section>
-    <h3>Bouton sur l'écran verrouillé</h3>
-    <ol class="note">
-      <li>Dans l'app <b>Raccourcis</b>, crée un raccourci avec l'action <b>Ouvrir l'URL</b>.</li>
-      <li>Colle cette adresse : <button id="copy-url" class="link inline">Copier l'adresse</button></li>
-      <li>Appui long sur l'écran verrouillé › <b>Personnaliser</b>, et ajoute le raccourci.</li>
-    </ol>
+    <h3>Accès rapide</h3>
+    <button id="open-guide" class="row">Caméra et bouton de l'écran verrouillé</button>
   </section>
 </dialog>
 </body>

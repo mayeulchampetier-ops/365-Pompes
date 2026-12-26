@@ -35,13 +35,6 @@ test('résumé sous la vidéo', () => {
   assert.equal(m.duration(3900), '1 h 05');
   assert.equal(m.clock(754), '12:34');
 });
-test('rappels', () => {
-  const body = (sessions, extra) => m.reminder(day('2027-02-14', sessions, extra), 'Paul').body;
-  assert.match(body([]), /45 pompes/);
-  assert.match(body([session(30)]), /15 pompes/);
-  assert.match(body([session(50)]), /Paul n’a rien reçu/);
-  assert.match(body([session(50)], { sentAt: 1 }), /50 pompes envoyées/);
-});
 test('montage : durée, bords en vitesse normale, fluidité', () => {
   for (const total of [5, 52, 89, 90, 91, 120, 200, 359, 361, 600, 1800, 3600]) {
     // Ce que garde l'enregistreur : tout, sauf les images intermédiaires du milieu des longues séances.

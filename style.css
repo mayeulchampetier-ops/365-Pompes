@@ -47,12 +47,11 @@ nav i { display: grid; place-items: center; border-radius: 50%; }
 i svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
 .record svg { width: 36px; height: 36px; }
 
-.screen { position: fixed; inset: 0; z-index: 2; background: var(--ink); display: grid; place-content: center; justify-items: center; gap: 18px; padding: 32px; text-align: center; }
+.screen { position: fixed; inset: 0; overflow-y: auto; z-index: 2; background: var(--ink); display: grid; place-content: center; justify-items: center; gap: 18px; padding: 32px; text-align: center; }
 .screen.veil { background: #000c; }
-.screen ol { text-align: left; padding-left: 1.3em; display: grid; gap: 10px; font-size: 18px; max-width: 340px; }
-.screen ol i { display: inline-block; vertical-align: -5px; }
-.screen ol svg { width: 22px; height: 22px; }
-.screen img { border-radius: 20px; }
+.screen ol { text-align: left; padding-left: 1.3em; display: grid; gap: 14px; font-size: 17px; max-width: 360px; color: var(--soft); }
+.screen ol b { color: #fff; }
+.screen .main { max-width: 360px; }
 .screen p { max-width: 340px; color: var(--soft); }
 h2 { font-size: 24px; font-weight: 800; text-wrap: balance; }
 progress { width: 260px; height: 10px; appearance: none; border: 0; border-radius: 5px; overflow: hidden; background: var(--line); }
@@ -61,7 +60,6 @@ progress::-webkit-progress-value { background: var(--brand); }
 
 .main { width: 100%; padding: 15px 24px; border-radius: 16px; background: var(--brand); color: var(--ink); font-weight: 700; }
 .link { padding: 10px; color: var(--brand); font-weight: 600; }
-.link.inline { padding: 0; text-decoration: underline; }
 
 dialog { margin: auto; width: min(400px, calc(100% - 32px)); max-height: calc(100% - 40px); border: 0; border-radius: 24px; padding: 22px; background: var(--panel); color: #fff; text-align: center; overflow-y: auto; }
 dialog::backdrop { background: #000b; }
@@ -79,8 +77,6 @@ button.row { color: var(--brand); font-weight: 600; }
 input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--brand); }
 #stats { margin: 0; } #stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .note { font-size: 14px; color: var(--soft); margin-top: 8px; }
-ol.note { padding-left: 1.3em; display: grid; gap: 6px; }
-.note code { display: block; margin-top: 8px; padding: 10px; border-radius: 10px; background: var(--ink); font-size: 11px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .stepper { display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; }
 .stepper button { width: 44px; height: 44px; border-radius: 22px; background: var(--line); font-size: 24px; line-height: 1; }
 

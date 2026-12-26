@@ -4,7 +4,7 @@ import { PushupCounter } from './counter.js';
 import { drawHud, drawSkeleton } from './hud.js';
 import { clock } from './messages.js';
 import { Recorder } from './recorder.js';
-import { videoSize } from './video.js';
+import { pause, videoSize } from './video.js';
 
 const VENDOR = new URL('../vendor/mediapipe/', import.meta.url).href;
 /** 15 analyses par seconde suffisent pour compter et ménagent la batterie. */
@@ -52,10 +52,16 @@ export class Camera {
       .catch(() => PoseLandmarker.createFromOptions(files, options('CPU')));
   }
 
-  /** Au retour dans l'app, iOS a parfois coupé la caméra. */
+  /** Au retour dans l'app, iOS a parfois coupé la caméra, ou un autre onglet l'a prise. */
   async wake() {
-    if (this.#stream?.getVideoTracks()[0]?.readyState !== 'live') await this.#openStream();
-    else if (this.#video.paused) await this.#video.play();
+    const track = this.#stream?.getVideoTracks()[0];
+    if (track?.muted) await pause(1000);
+    if (track?.readyState !== 'live' || track.muted) {
+      track?.stop();
+      await this.#openStream();
+    } else if (this.#video.paused) {
+      await this.#video.play();
+    }
   }
 
   /** `info` : { title, goal, count, before, skeleton }, incrusté dans la vidéo. */

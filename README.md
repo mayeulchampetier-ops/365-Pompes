@@ -6,14 +6,20 @@ Le premier qui abandonne paie le resto.
 L'app te filme avec la caméra selfie, suit ton corps, compte tes pompes toute seule et prépare
 une vidéo d'une minute trente au plus, à envoyer à ton ami.
 
-## Installer l'app (iOS 16.4 ou plus récent)
+## Préparer son iPhone (iOS 18 ou plus récent)
 
-1. Ouvre le lien de l'app dans **Safari**.
-2. Touche **Partager**, puis **Sur l'écran d'accueil**, puis **Ajouter**.
-3. Ouvre l'app depuis sa nouvelle icône et autorise la caméra.
+L'app s'ouvre dans **Safari**. Pas d'icône à installer : depuis une icône de l'écran d'accueil, l'iPhone
+redemande la caméra à chaque ouverture ([limite connue](https://bugs.webkit.org/show_bug.cgi?id=327237)).
 
-C'est gratuit, sans compte et sans date d'expiration. Fais-le bien depuis l'icône : les pompes
-comptées dans Safari ne sont pas partagées avec l'app installée.
+1. Ouvre le lien de l'app dans Safari. Dans la barre d'adresse, touche le bouton de menu de la page, puis
+   **Réglages du site web**, et mets **Appareil photo** sur **Autoriser**.
+2. Dans l'app, touche **Copier l'adresse et créer**. Ajoute l'action **Ouvrir l'URL**, colle
+   l'adresse et nomme le raccourci « Pompes ».
+3. Appuie longtemps sur l'écran verrouillé, puis **Personnaliser**. Retire la lampe torche ou l'appareil
+   photo, touche **+** et choisis le raccourci.
+
+Ce bouton ouvre l'app et lance la vidéo directement. Sous iOS 16.4 et 17, l'app marche aussi, mais sans
+bouton sur l'écran verrouillé.
 
 ## Chaque jour
 
@@ -21,24 +27,11 @@ comptées dans Safari ne sont pas partagées avec l'app installée.
 2. Fais tes pompes. **Pause** pour souffler ou finir plus tard : tout s'additionne jusqu'à minuit.
 3. Touche **Envoyer** et choisis ton ami dans la fenêtre de partage.
 
-## Le rappel de 20 h
-
-À faire une seule fois.
-
-1. Dans l'app, sur chaque téléphone : **Réglages › Activer les rappels**, puis **Copier le code de ce téléphone**.
-2. Dans ce dépôt : **Settings › Secrets and variables › Actions › New repository secret**.
-   Nom : `ABONNEMENTS`. Valeur : les codes des deux téléphones, un par ligne.
-3. Pour essayer : **Actions › Rappel de 20 h › Run workflow**.
-
-Un code donne le droit d'envoyer des notifications à un téléphone : ne le publie pas ailleurs que
-dans ce secret. Le secret `VAPID_PRIVATE` contient la clé d'envoi.
-
 ## Bon à savoir
 
 - Les vidéos et les comptes restent sur le téléphone. Rien n'est envoyé ailleurs que par le bouton Envoyer.
-- Supprimer l'icône de l'écran d'accueil efface les comptes.
-- iOS peut redemander l'accès à la caméra à l'ouverture.
-- iOS oblige à afficher une notification à chaque rappel : si la vidéo est déjà partie, le message te félicite.
+- Effacer les données de Safari efface les comptes. Safari peut aussi le faire après sept jours sans ouvrir l'app.
+- N'utilise pas la navigation privée : rien n'y est conservé.
 
 ## Pour les curieux
 

@@ -4,7 +4,6 @@ const PATHS = {
   pause: '<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="4.5"/>',
   send: '<path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5z"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5" stroke-width="3"/>',
-  share: '<path d="M12 3v12M8 6.5 12 3l4 3.5M7 10H5.5v11h13V10H17"/>',
 };
 
 export function setIcon(element, name) {

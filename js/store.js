@@ -85,8 +85,8 @@ export const loadFinal = (day) => run('finals', 'readonly', (tx) => tx.objectSto
 export const saveFinal = (day, final) => run('finals', 'readwrite', (tx) => tx.objectStore('finals').put(final, day));
 
 /** Efface les vidéos des autres journées. Les comptes, eux, restent toute l'année. */
-export async function purgeVideos(days, keep) {
-  for (const day of Object.values(days)) {
+export async function purgeVideos(keep) {
+  for (const day of Object.values(await loadDays())) {
     if (keep.includes(day.key) || day.purged) continue;
     for (const session of day.sessions) await deleteSession(session.id);
     await run('finals', 'readwrite', (tx) => tx.objectStore('finals').delete(day.key));

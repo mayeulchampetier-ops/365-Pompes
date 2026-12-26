@@ -3,16 +3,16 @@ import { Camera } from './camera.js';
 import { setIcon } from './icons.js';
 import { captionLines, clock, duration, pushups, titleFor } from './messages.js';
 import { Cancelled, makeVideo } from './montage.js';
-import { canPush, enablePush, pushCode } from './push.js';
 import * as store from './store.js';
 import { isSupported } from './video.js';
 
 const $ = (id) => document.getElementById(id);
-const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+/** L'adresse du raccourci : elle lance la vidéo dès l'ouverture. */
+const QUICK = '?filmer';
 
 const camera = new Camera($('video'), $('skeleton'));
 let days = {};
-let settings = { friend: '', skeleton: true, autoStart: false };
+let settings = { friend: '', skeleton: true, guideSeen: false };
 let today = newDay(keyOf(new Date()));
 /** Séance en cours : { session, recorder, since, before }, ou null. */
 let live = null;
@@ -23,6 +23,8 @@ let ready = null;
 /** Montage en cours : { key, signature, promise, abort }. */
 let job = null;
 let wakeLock = null;
+let cameraAsked = false;
+let autoStart = location.search === QUICK;
 
 // --- Affichage -----------------------------------------------------------------------------
 
@@ -82,13 +84,22 @@ const save = (day) => store.saveDay(day).catch((error) => tell('Enregistrement i
 
 // --- Journée -------------------------------------------------------------------------------
 
+/** Relit les fiches : un autre onglet a pu filmer entre-temps. Les objets déjà utilisés sont conservés. */
+async function loadDays() {
+  for (const [key, saved] of Object.entries(await store.loadDays().catch(() => ({})))) {
+    const day = days[key] ??= saved;
+    Object.assign(day, saved, { sentAt: Math.max(day.sentAt, saved.sentAt) || null });
+  }
+  today = days[today.key] ??= today;
+}
+
 /** Passe à la nouvelle journée après minuit, sauf en pleine séance. */
 function refreshDay() {
   const key = keyOf(new Date());
   if (!live && !busy && key !== today.key) {
     today = days[key] ??= newDay(key);
     if (ready?.key !== key) ready = null;
-    store.purgeVideos(days, [key, keyOf(addDays(new Date(), -1))]).catch(() => {});
+    store.purgeVideos([key, keyOf(addDays(new Date(), -1))]).catch(() => {});
   }
   render();
 }
@@ -155,10 +166,11 @@ camera.onStatus = (value) => {
   const first = !status;
   status = value;
   render();
-  if (first && settings.autoStart) start();
+  if (first && autoStart && totalOf(today) < goalFor(dateOf(today.key))) start();
 };
 
 setInterval(() => {
+  if (document.hidden) return;
   if (!live) return refreshDay();
   if (live.recorder.error) return stop(); // plus de place, encodeur coupé par iOS…
   renderTime();
@@ -283,11 +295,9 @@ function renderSettings() {
   $('total').textContent = totalOf(today);
   $('friend').value = settings.friend;
   $('skeleton-on').checked = settings.skeleton;
-  $('auto-start').checked = settings.autoStart;
   const stats = statsOf(days, new Date());
   $('stats').replaceChildren(...[['Jours réussis', stats.done], ['Série en cours', stats.streak], ['Jours ratés', stats.missed], ['Pompes au total', stats.total]]
     .map(([name, value]) => row(name, value, 'dt', 'dd')));
-  renderPush();
 }
 
 function row(name, value, first = 'span', second = 'span') {
@@ -295,28 +305,6 @@ function row(name, value, first = 'span', second = 'span') {
   line.className = 'row';
   line.append(Object.assign(document.createElement(first), { textContent: name }), Object.assign(document.createElement(second), { textContent: value }));
   return line;
-}
-
-async function renderPush(code) {
-  $('reminders').hidden = !canPush();
-  if ($('reminders').hidden) return;
-  code ??= await pushCode().catch(() => null);
-  $('enable-push').textContent = code ? 'Copier le code de ce téléphone' : 'Activer les rappels';
-  $('push-note').textContent = code
-    ? 'Rappels autorisés. Ce code est à ajouter une seule fois à la liste d’envoi.'
-    : 'Chaque soir à 20 h, un petit message si ta vidéo n’est pas partie.';
-  $('enable-push').onclick = async () => {
-    try {
-      if (code) {
-        await navigator.clipboard.writeText(code);
-        $('enable-push').textContent = 'Code copié ✓';
-      } else {
-        renderPush(await enablePush());
-      }
-    } catch (error) {
-      tell('Rappels non activés', error.message);
-    }
-  };
 }
 
 function adjust(delta) {
@@ -333,6 +321,18 @@ function change(name, value) {
   store.setSetting(name, value);
 }
 
+// --- Premier lancement ---------------------------------------------------------------------
+
+function showGuide() {
+  $('from-icon').hidden = navigator.standalone !== true;
+  $('guide').hidden = false;
+  $('close-guide').onclick = () => {
+    $('guide').hidden = true;
+    change('guideSeen', true);
+    if (!cameraAsked) openCamera();
+  };
+}
+
 // --- Démarrage -----------------------------------------------------------------------------
 
 function problem(title, text, retry) {
@@ -343,6 +343,7 @@ function problem(title, text, retry) {
 }
 
 async function openCamera() {
+  cameraAsked = true;
   if (!isSupported() || !navigator.mediaDevices) {
     return problem('Mets ton iPhone à jour', 'L’app a besoin d’iOS 16.4 ou plus récent. Va dans Réglages › Général › Mise à jour logicielle.', () => location.reload());
   }
@@ -369,32 +370,29 @@ $('plus').onclick = () => adjust(1);
 $('minus').onclick = () => adjust(-1);
 $('friend').onchange = (event) => change('friend', event.target.value.trim());
 $('skeleton-on').onchange = (event) => change('skeleton', event.target.checked);
-$('auto-start').onchange = (event) => change('autoStart', event.target.checked);
-$('copy-url').onclick = async () => {
-  await navigator.clipboard.writeText(`webapp://${location.host}${location.pathname}`);
-  $('copy-url').textContent = 'Adresse copiée ✓';
+$('open-guide').onclick = () => { $('settings').close(); showGuide(); };
+$('make-shortcut').onclick = async () => {
+  await navigator.clipboard.writeText(location.origin + location.pathname + QUICK).catch(() => {});
+  location.href = 'shortcuts://create-shortcut';
 };
 
 // Appel, verrouillage, changement d'app : la séance est mise en pause et enregistrée.
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) return stop();
+  if (!live && !busy) await loadDays();
   refreshDay();
   if (status) await camera.wake().catch(() => location.reload());
 });
 
-navigator.serviceWorker?.register('sw.js', { type: 'module' }).catch(() => {});
+navigator.serviceWorker?.register('sw.js').catch(() => {});
 navigator.storage?.persist?.();
 
-days = await store.loadDays().catch(() => ({}));
+await loadDays();
 for (const name of Object.keys(settings)) settings[name] = (await store.getSetting(name).catch(() => null)) ?? settings[name];
-today = days[today.key] ??= today;
 render();
-store.purgeVideos(days, [today.key, keyOf(addDays(new Date(), -1))]).catch(() => {});
+store.purgeVideos([today.key, keyOf(addDays(new Date(), -1))]).catch(() => {});
 
-const phone = /iPhone|iPad|Android/.test(navigator.userAgent);
-if (phone && !installed()) {
-  $('install').hidden = false;
-  $('skip-install').onclick = () => { $('install').hidden = true; openCamera(); };
-} else {
-  openCamera();
-}
+// Le lancement direct ne vaut que pour cette ouverture, pas si la page se recharge.
+if (autoStart) history.replaceState(null, '', location.pathname);
+if (/iPhone|iPad/.test(navigator.userAgent) && !settings.guideSeen && !autoStart) showGuide();
+else openCamera();
