@@ -13,7 +13,7 @@ export class Recorder {
   #encoder; #gop = []; #lastKey = -Infinity; #saving = Promise.resolve(); #dropped = EDGE + 1;
 
   static async create(session, width, height) {
-    const { config } = await pickCodec({ width, height, bitrate: 3_000_000, latencyMode: 'realtime' });
+    const { config } = await pickCodec({ width, height, bitrate: 1_000_000, latencyMode: 'realtime' });
     return new Recorder(session, config);
   }
 

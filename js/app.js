@@ -112,12 +112,10 @@ async function start() {
   busy = true;
   refreshDay();
   render();
-  const session = { id: crypto.randomUUID(), startedAt: Date.now(), duration: 0, count: 0, config: null };
+  const session = { id: crypto.randomUUID(), startedAt: Date.now(), duration: 0, count: 0, base: totalOf(today), marks: [], config: null };
   const before = filmedTime(today);
   try {
-    const recorder = await camera.start(session.id, {
-      title: titleFor(dateOf(today.key)), goal: goalFor(dateOf(today.key)), count: totalOf(today), before, skeleton: settings.skeleton,
-    });
+    const recorder = await camera.start(session.id, { skeleton: settings.skeleton });
     days[today.key] = today;
     today.sessions.push(session);
     live = { session, recorder, since: performance.now(), before };
@@ -156,8 +154,9 @@ async function stop() {
   refreshDay();
 }
 
-camera.onRep = () => {
+camera.onRep = (time) => {
   live.session.count++;
+  live.session.marks.push(time);
   navigator.vibrate?.(30);
   sync();
   render();
@@ -188,7 +187,7 @@ async function keepAwake(on) {
 
 // --- Envoyer -------------------------------------------------------------------------------
 
-const signatureOf = (day) => JSON.stringify([totalOf(day), day.adjustment, countedSessions(day).map((s) => [s.id, s.duration])]);
+const signatureOf = (day) => JSON.stringify(['net', totalOf(day), day.adjustment, countedSessions(day).map((s) => [s.id, s.duration])]);
 const toFile = (day, buffer) => new File([buffer], `pompes-${day.key}.mp4`, { type: 'video/mp4' });
 
 /** Monte la vidéo d'une journée, ou reprend celle qui est déjà prête. */

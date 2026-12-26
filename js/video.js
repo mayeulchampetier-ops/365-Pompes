@@ -21,9 +21,14 @@ export async function pickCodec({ width, height, bitrate, latencyMode }) {
 
 export const pause = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Taille de la vidéo : 960 points de long, à la forme de l'image de la caméra. */
-export function videoSize(width, height) {
-  const scale = Math.min(1, 960 / Math.max(width, height));
+/** L'image est filmée en petit, pour une vidéo légère. */
+export const FILMED = 480;
+/** Le montage est plus grand, pour que le texte dessiné par-dessus reste net. */
+export const EDITED = 1920;
+
+/** Taille à la forme de l'image d'origine, avec `longest` points sur le grand côté. */
+export function videoSize(width, height, longest) {
+  const scale = longest / Math.max(width, height);
   const even = (n) => 2 * Math.round(n * scale / 2);
   return { width: even(width), height: even(height) };
 }

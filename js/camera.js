@@ -1,17 +1,16 @@
 // La caméra selfie : affiche, repère le corps, compte et enregistre en même temps.
 import { FilesetResolver, PoseLandmarker } from '../vendor/mediapipe/vision_bundle.mjs';
 import { PushupCounter } from './counter.js';
-import { drawHud, drawSkeleton } from './hud.js';
-import { clock } from './messages.js';
+import { drawSkeleton } from './hud.js';
 import { Recorder } from './recorder.js';
-import { pause, videoSize } from './video.js';
+import { FILMED, pause, videoSize } from './video.js';
 
 const VENDOR = new URL('../vendor/mediapipe/', import.meta.url).href;
 /** 15 analyses par seconde suffisent pour compter et ménagent la batterie. */
 const ANALYSIS_INTERVAL = 60;
 
 export class Camera {
-  /** Appelées à chaque pompe, et à chaque changement de ce que la caméra voit. */
+  /** Appelées à chaque pompe, avec son moment dans la séance, et à chaque changement de ce que la caméra voit. */
   onRep = () => {};
   onStatus = () => {};
   /** 'nobody' | 'noHands' | 'up' | 'down', ou null tant que l'analyse n'est pas prête. */
@@ -64,13 +63,13 @@ export class Camera {
     }
   }
 
-  /** `info` : { title, goal, count, before, skeleton }, incrusté dans la vidéo. */
-  async start(id, info) {
-    const { width, height } = videoSize(this.#video.videoWidth, this.#video.videoHeight);
+  /** Le compteur et le chronomètre ne sont pas filmés : le montage les dessine, bien nets. */
+  async start(id, { skeleton }) {
+    const { width, height } = videoSize(this.#video.videoWidth, this.#video.videoHeight, FILMED);
     Object.assign(this.#canvas, { width, height });
     const recorder = await Recorder.create(id, width, height);
     this.#counter = new PushupCounter();
-    this.#session = { recorder, info, origin: null };
+    this.#session = { recorder, skeleton, origin: null };
     return recorder;
   }
 
@@ -104,8 +103,7 @@ export class Camera {
     const counted = this.#counter.process(this.#pose, video.videoWidth / video.videoHeight, now / 1000);
     if (this.#counter.status !== this.status) this.onStatus(this.status = this.#counter.status);
     if (counted && this.#session) {
-      this.#session.info.count++;
-      this.onRep();
+      this.onRep(this.#session.origin === null ? 0 : (now - this.#session.origin) / 1000);
     }
     this.#drawOverlay();
   }
@@ -125,7 +123,7 @@ export class Camera {
   }
 
   #record(now) {
-    const { recorder, info } = this.#session, { width, height } = this.#canvas;
+    const { recorder, skeleton } = this.#session, { width, height } = this.#canvas;
     this.#session.origin ??= now;
     const time = (now - this.#session.origin) / 1000;
     const ctx = this.#canvas.getContext('2d', { alpha: false });
@@ -140,8 +138,7 @@ export class Camera {
     ctx.setTransform(-1, 0, 0, 1, width, 0);
     ctx.drawImage(this.#video, box.x, box.y, box.width, box.height);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (info.skeleton && this.#pose) drawSkeleton(ctx, this.#pose, box);
-    drawHud(ctx, { width, height, title: info.title, time: clock(info.before + time), count: info.count, goal: info.goal });
+    if (skeleton && this.#pose) drawSkeleton(ctx, this.#pose, box);
     recorder.add(this.#canvas, time);
   }
 }

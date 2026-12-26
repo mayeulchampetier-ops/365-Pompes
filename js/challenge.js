@@ -44,6 +44,8 @@ export function countedSessions(day) {
   return useful.length ? useful : day.sessions;
 }
 
+/** Le compteur affiché dans la vidéo après `time` secondes de cette séance. */
+export const countAt = (session, time) => session.base + session.marks.filter((mark) => mark <= time).length;
 export const filmedTime = (day) => countedSessions(day).reduce((t, s) => t + s.duration, 0);
 
 /** Bilan depuis le 1er janvier. La journée en cours ne compte pas comme ratée. */

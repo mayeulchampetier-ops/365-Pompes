@@ -35,6 +35,11 @@ test('résumé sous la vidéo', () => {
   assert.equal(m.duration(3900), '1 h 05');
   assert.equal(m.clock(754), '12:34');
 });
+test('compteur dessiné dans la vidéo', () => {
+  const s = { ...session(3), base: 12, marks: [2, 4.5, 7] };
+  assert.deepEqual([0, 1.9, 2, 5, 60].map((t) => c.countAt(s, t)), [12, 12, 13, 14, 15]);
+});
+
 test('montage : durée, bords en vitesse normale, fluidité', () => {
   for (const total of [5, 52, 89, 90, 91, 120, 200, 359, 361, 600, 1800, 3600]) {
     // Ce que garde l'enregistreur : tout, sauf les images intermédiaires du milieu des longues séances.
