@@ -25,8 +25,8 @@ bouton sur l'écran verrouillé.
 
 1. Pose l'iPhone debout au sol, face à toi, à 1,50 m environ, et touche le gros bouton orange.
 2. Fais tes pompes. Touche-le à nouveau pour souffler ou finir plus tard : tout s'additionne jusqu'à minuit.
-3. Touche l'avion en papier et choisis ton ami dans la fenêtre de partage. Avec Messages, un raccourci peut
-   retenir ton ami : **Réglages › Envoyer sans choisir le contact**.
+3. Touche l'avion en papier et choisis ton ami dans la fenêtre de partage. Avec WhatsApp, sa photo
+   finit par s'afficher en premier : voir **Réglages › Envoyer avec WhatsApp**.
 
 ## Bon à savoir
 

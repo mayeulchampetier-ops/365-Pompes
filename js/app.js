@@ -373,7 +373,6 @@ $('knees-on').onchange = (event) => change('knees', event.target.checked);
 $('open-guide').onclick = () => { $('settings').close(); showGuide(); };
 $('open-friend-guide').onclick = () => { $('settings').close(); $('friend-guide').hidden = false; };
 $('close-friend-guide').onclick = () => { $('friend-guide').hidden = true; openSettings(); };
-$('make-friend-shortcut').onclick = () => { location.href = 'shortcuts://create-shortcut'; };
 $('make-shortcut').onclick = async () => {
   await navigator.clipboard.writeText(location.origin + location.pathname + QUICK).catch(() => {});
   location.href = 'shortcuts://create-shortcut';
