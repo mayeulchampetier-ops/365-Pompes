@@ -1,0 +1,6 @@
+{
+  "name": "pompes365-rappels",
+  "private": true,
+  "type": "module",
+  "dependencies": { "web-push": "4.0.0" }
+}

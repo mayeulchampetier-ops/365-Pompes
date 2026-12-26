@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pompes 365</title>
+<meta name="description" content="Une pompe de plus chaque jour, jusqu'à 365.">
+<meta name="theme-color" content="#17120f">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pompes 365">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<main id="stage">
+  <video id="video" playsinline muted></video>
+  <canvas id="skeleton" aria-hidden="true"></canvas>
+  <div class="shade" aria-hidden="true"></div>
+
+  <header>
+    <div>
+      <h1 id="title"></h1>
+      <p id="subtitle"></p>
+    </div>
+    <div id="counter" role="status">
+      <p class="count"><b id="count">0</b><span id="goal"></span></p>
+      <p id="left"></p>
+    </div>
+  </header>
+
+  <footer>
+    <p id="hint"></p>
+    <nav>
+      <button id="open-settings" class="round"><i data-icon="gear"></i><span>Réglages</span></button>
+      <button id="record" class="record" disabled><i data-icon="video"></i><span>Filmer</span></button>
+      <button id="send" class="round" disabled><i data-icon="send"></i><span>Envoyer</span></button>
+    </nav>
+  </footer>
+</main>
+
+<section id="install" class="screen" hidden>
+  <img src="icons/192.png" alt="" width="88" height="88">
+  <h2>Installe Pompes 365</h2>
+  <ol>
+    <li>Ouvre cette page dans <b>Safari</b>.</li>
+    <li>Touche le bouton <b>Partager</b> <i data-icon="share"></i></li>
+    <li>Choisis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li>
+    <li>Ouvre l'app depuis sa nouvelle icône.</li>
+  </ol>
+  <button id="skip-install" class="link">Continuer sans installer</button>
+</section>
+
+<section id="problem" class="screen" hidden>
+  <h2 id="problem-title"></h2>
+  <p id="problem-text"></p>
+  <button id="problem-retry" class="main">Réessayer</button>
+</section>
+
+<section id="working" class="screen veil" hidden>
+  <h2>Montage de ta vidéo</h2>
+  <progress id="progress" max="1" value="0"></progress>
+  <p>Garde l'app ouverte quelques instants.</p>
+</section>
+
+<dialog id="ready">
+  <h2>Ta vidéo est prête</h2>
+  <video id="preview" controls playsinline muted loop></video>
+  <p id="caption"></p>
+  <button id="share" class="main">Envoyer</button>
+  <button class="link" data-close>Plus tard</button>
+</dialog>
+
+<dialog id="incomplete">
+  <h2 id="incomplete-title"></h2>
+  <button class="main" data-close>Continuer mes pompes</button>
+  <button id="send-anyway" class="link">Envoyer quand même</button>
+</dialog>
+
+<dialog id="message">
+  <h2 id="message-title"></h2>
+  <p id="message-text"></p>
+  <button class="main" data-close>OK</button>
+</dialog>
+
+<dialog id="settings">
+  <div class="bar"><h2>Réglages</h2><button class="link" data-close>Fermer</button></div>
+
+  <section id="yesterday" hidden>
+    <h3>Hier</h3>
+    <button id="send-yesterday" class="row"></button>
+  </section>
+
+  <section>
+    <h3>Aujourd'hui</h3>
+    <div id="sessions"></div>
+    <div class="row"><span>Total</span><span class="stepper"><button id="minus" aria-label="Retirer une pompe">−</button><b id="total"></b><button id="plus" aria-label="Ajouter une pompe">+</button></span></div>
+    <p class="note">Corrige le total si la caméra s'est trompée. La correction est signalée à ton ami sous la vidéo.</p>
+  </section>
+
+  <section>
+    <h3>Mon ami</h3>
+    <label class="row"><span>Prénom</span><input id="friend" placeholder="Son prénom" autocomplete="off" maxlength="30"></label>
+    <p class="note">Il apparaît dans les rappels. Au moment d'envoyer, touche sa photo en haut de la fenêtre de partage.</p>
+  </section>
+
+  <section>
+    <h3>Mon défi 2027</h3>
+    <dl id="stats"></dl>
+  </section>
+
+  <section>
+    <h3>Vidéo</h3>
+    <label class="row"><span>Montrer le squelette</span><input id="skeleton-on" type="checkbox"></label>
+    <label class="row"><span>Filmer dès l'ouverture</span><input id="auto-start" type="checkbox"></label>
+    <p class="note">Avec « Filmer dès l'ouverture », toucher l'icône lance directement la vidéo.</p>
+  </section>
+
+  <section id="reminders">
+    <h3>Rappel de 20 h</h3>
+    <button id="enable-push" class="row">Activer les rappels</button>
+    <p id="push-note" class="note"></p>
+  </section>
+
+  <section>
+    <h3>Bouton sur l'écran verrouillé</h3>
+    <ol class="note">
+      <li>Dans l'app <b>Raccourcis</b>, crée un raccourci avec l'action <b>Ouvrir l'URL</b>.</li>
+      <li>Colle cette adresse : <button id="copy-url" class="link inline">Copier l'adresse</button></li>
+      <li>Appui long sur l'écran verrouillé › <b>Personnaliser</b>, et ajoute le raccourci.</li>
+    </ol>
+  </section>
+</dialog>
+</body>
+</html>

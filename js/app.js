@@ -1,0 +1,400 @@
+import { addDays, countedSessions, dateOf, filmedTime, goalFor, keyOf, newDay, statsOf, totalOf } from './challenge.js';
+import { Camera } from './camera.js';
+import { setIcon } from './icons.js';
+import { captionLines, clock, duration, pushups, titleFor } from './messages.js';
+import { Cancelled, makeVideo } from './montage.js';
+import { canPush, enablePush, pushCode } from './push.js';
+import * as store from './store.js';
+import { isSupported } from './video.js';
+
+const $ = (id) => document.getElementById(id);
+const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+
+const camera = new Camera($('video'), $('skeleton'));
+let days = {};
+let settings = { friend: '', skeleton: true, autoStart: false };
+let today = newDay(keyOf(new Date()));
+/** Séance en cours : { session, recorder, since, before }, ou null. */
+let live = null;
+let busy = false; // démarrage ou enregistrement en cours
+let status = null;
+/** Vidéo du jour : { key, signature, file } quand elle est prête. */
+let ready = null;
+/** Montage en cours : { key, signature, promise, abort }. */
+let job = null;
+let wakeLock = null;
+
+// --- Affichage -----------------------------------------------------------------------------
+
+/** Le montage a besoin du téléphone : la caméra lui laisse la place. */
+function setPace() {
+  const covered = !$('working').hidden || document.querySelector('dialog[open]');
+  camera.pace = live || busy ? 'full' : covered ? 'off' : job ? 'slow' : 'full';
+}
+
+function render() {
+  setPace();
+  const date = dateOf(today.key), goal = goalFor(date), total = totalOf(today), left = goal - total;
+  document.body.classList.toggle('recording', Boolean(live));
+  document.body.classList.toggle('done', left <= 0);
+  $('title').textContent = titleFor(date);
+  if ($('count').textContent !== String(total)) {
+    $('count').textContent = total;
+    $('count').classList.remove('bump');
+    void $('count').offsetWidth; // relance l'animation
+    $('count').classList.add('bump');
+  }
+  $('goal').textContent = `/${goal}`;
+  $('left').textContent = left > 0 ? `reste ${left}` : 'objectif atteint';
+  renderTime();
+  $('hint').textContent = hint();
+
+  setIcon($('record').firstElementChild, live ? 'pause' : 'video');
+  $('record').lastElementChild.textContent = live ? 'Pause' : today.sessions.length ? 'Reprendre' : 'Filmer';
+  $('record').disabled = busy || !status;
+  $('open-settings').disabled = Boolean(live) || busy;
+  setIcon($('send').firstElementChild, today.sentAt ? 'check' : 'send');
+  $('send').lastElementChild.textContent = today.sentAt ? 'Renvoyer' : 'Envoyer';
+  $('send').disabled = busy || (!live && !today.sessions.length);
+}
+
+function renderTime() {
+  const count = countedSessions(today).length;
+  $('subtitle').textContent = live ? clock(live.before + (performance.now() - live.since) / 1000)
+    : count ? `${duration(filmedTime(today))} · ${count} séance${count > 1 ? 's' : ''}` : '';
+}
+
+function hint() {
+  if (busy) return 'Un instant…';
+  if (!status) return 'Préparation de la caméra…';
+  if (live) return { nobody: 'Je ne te vois pas. Recule un peu.', noHands: 'Je ne vois pas tes mains. Recule un peu.' }[status] ?? '';
+  return status === 'up' || status === 'down' ? 'Je te vois ! Appuie sur Filmer.'
+    : 'Pose ton iPhone debout au sol, face à toi, à 1,50 m environ.';
+}
+
+function tell(title, text = '') {
+  $('message-title').textContent = title;
+  $('message-text').textContent = text;
+  if (!$('message').open) $('message').showModal();
+}
+
+const save = (day) => store.saveDay(day).catch((error) => tell('Enregistrement impossible', `Vérifie qu’il reste de la place sur ton iPhone.\n${error?.message ?? ''}`));
+
+// --- Journée -------------------------------------------------------------------------------
+
+/** Passe à la nouvelle journée après minuit, sauf en pleine séance. */
+function refreshDay() {
+  const key = keyOf(new Date());
+  if (!live && !busy && key !== today.key) {
+    today = days[key] ??= newDay(key);
+    if (ready?.key !== key) ready = null;
+    store.purgeVideos(days, [key, keyOf(addDays(new Date(), -1))]).catch(() => {});
+  }
+  render();
+}
+
+// --- Filmer et mettre en pause -------------------------------------------------------------
+
+async function start() {
+  if (live || busy || !status) return;
+  job?.abort.abort();
+  busy = true;
+  refreshDay();
+  render();
+  const session = { id: crypto.randomUUID(), startedAt: Date.now(), duration: 0, count: 0, config: null };
+  const before = filmedTime(today);
+  try {
+    const recorder = await camera.start(session.id, {
+      title: titleFor(dateOf(today.key)), goal: goalFor(dateOf(today.key)), count: totalOf(today), before, skeleton: settings.skeleton,
+    });
+    days[today.key] = today;
+    today.sessions.push(session);
+    live = { session, recorder, since: performance.now(), before };
+    keepAwake(true);
+  } catch (error) {
+    tell('Impossible de filmer', error.message);
+  }
+  busy = false;
+  render();
+}
+
+/** Recopie dans la fiche du jour ce qui est déjà enregistré. */
+function sync() {
+  live.session.duration = live.recorder.duration;
+  live.session.config = live.recorder.config;
+  return save(today);
+}
+
+async function stop() {
+  if (!live || busy) return;
+  busy = true;
+  render();
+  await camera.stop();
+  const { session, recorder } = live;
+  if (session.count === 0 && recorder.duration < 1) {
+    today.sessions = today.sessions.filter((s) => s !== session);
+    await store.deleteSession(session.id).catch(() => {});
+  }
+  await sync();
+  live = null;
+  busy = false;
+  keepAwake(false);
+  if (recorder.error) tell('La vidéo a été coupée', 'Tes pompes sont bien comptées, mais la fin de la séance n’a pas pu être filmée.');
+  // Objectif atteint : la vidéo se prépare toute seule pendant que tu souffles.
+  if (totalOf(today) >= goalFor(dateOf(today.key))) prepare(today).catch(() => {});
+  refreshDay();
+}
+
+camera.onRep = () => {
+  live.session.count++;
+  navigator.vibrate?.(30);
+  sync();
+  render();
+};
+camera.onStatus = (value) => {
+  const first = !status;
+  status = value;
+  render();
+  if (first && settings.autoStart) start();
+};
+
+setInterval(() => {
+  if (!live) return refreshDay();
+  if (live.recorder.error) return stop(); // plus de place, encodeur coupé par iOS…
+  renderTime();
+  if (Math.floor(performance.now() / 1000) % 5 === 0) sync();
+}, 1000);
+
+async function keepAwake(on) {
+  if (!on) {
+    wakeLock?.release();
+    wakeLock = null;
+  } else {
+    wakeLock = await navigator.wakeLock?.request('screen').catch(() => null);
+  }
+}
+
+// --- Envoyer -------------------------------------------------------------------------------
+
+const signatureOf = (day) => JSON.stringify([totalOf(day), day.adjustment, countedSessions(day).map((s) => [s.id, s.duration])]);
+const toFile = (day, buffer) => new File([buffer], `pompes-${day.key}.mp4`, { type: 'video/mp4' });
+
+/** Monte la vidéo d'une journée, ou reprend celle qui est déjà prête. */
+async function prepare(day) {
+  const signature = signatureOf(day);
+  if (ready?.key === day.key && ready.signature === signature) return ready;
+  if (job?.key === day.key && job.signature === signature) return job.promise;
+  job?.abort.abort();
+
+  const abort = new AbortController(), current = { key: day.key, signature, abort };
+  current.promise = (async () => {
+    const saved = await store.loadFinal(day.key).catch(() => null);
+    let buffer = saved?.signature === signature ? saved.buffer : null;
+    if (!buffer) {
+      buffer = await makeVideo(day, { signal: abort.signal, onProgress: (value) => { if (job === current) $('progress').value = value; } });
+      await store.saveFinal(day.key, { signature, buffer }).catch(() => {});
+    }
+    return (ready = { key: day.key, signature, file: toFile(day, buffer) });
+  })().finally(() => {
+    if (job === current) job = null;
+    setPace();
+  });
+  $('progress').value = 0;
+  job = current;
+  setPace();
+  return current.promise;
+}
+
+async function tapSend() {
+  const day = today; // si minuit passe pendant la séance, c'est bien la journée filmée qui part
+  await stop();
+  const left = goalFor(dateOf(day.key)) - totalOf(day);
+  if (left > 0) {
+    $('incomplete-title').textContent = `Il te reste ${pushups(left)} aujourd’hui`;
+    $('incomplete').showModal();
+    return;
+  }
+  // Déjà prête : on ouvre le partage dans la foulée de l'appui, iOS le refuse après une attente.
+  if (ready?.key === day.key && ready.signature === signatureOf(day)) await share(day, ready.file);
+  else await present(day);
+}
+
+/** Montage, puis aperçu avec le bouton d'envoi. */
+async function present(day) {
+  $('working').hidden = false;
+  setPace();
+  keepAwake(true);
+  try {
+    const { file } = await prepare(day);
+    URL.revokeObjectURL($('preview').src);
+    $('preview').src = URL.createObjectURL(file);
+    $('caption').textContent = captionLines(day).join('\n');
+    $('share').textContent = settings.friend ? `Envoyer à ${settings.friend}` : 'Envoyer à mon ami';
+    $('share').onclick = () => share(day, file);
+    $('ready').showModal();
+    $('preview').play().catch(() => {});
+  } catch (error) {
+    if (!(error instanceof Cancelled)) tell('La vidéo n’a pas pu être montée', `Tes pompes sont bien enregistrées, tu peux réessayer.\n${error.message}`);
+  } finally {
+    $('working').hidden = true;
+    setPace();
+    keepAwake(false);
+  }
+}
+
+async function share(day, file) {
+  const content = { files: [file], text: captionLines(day).join('\n') };
+  if (!navigator.canShare?.(content)) {
+    // Navigateur sans partage de fichiers : on enregistre la vidéo.
+    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
+    link.click();
+    tell('Vidéo enregistrée', 'Ce navigateur ne sait pas partager une vidéo. Envoie-la depuis tes téléchargements.');
+    return;
+  }
+  try {
+    await navigator.share(content);
+  } catch (error) {
+    if (error.name === 'AbortError') return; // partage fermé sans envoyer
+    if (error.name === 'NotAllowedError' && !$('ready').open) return present(day); // l'appui a expiré
+    return tell('L’envoi n’a pas marché', error.message);
+  }
+  day.sentAt = Date.now();
+  await save(day);
+  $('ready').close();
+  render();
+}
+
+// --- Réglages ------------------------------------------------------------------------------
+
+function openSettings() {
+  const yesterday = days[keyOf(addDays(dateOf(today.key), -1))];
+  $('yesterday').hidden = !yesterday?.sessions.length || Boolean(yesterday.sentAt) || Boolean(yesterday.purged);
+  if (!$('yesterday').hidden) {
+    $('send-yesterday').textContent = `Envoyer la vidéo d’hier (${pushups(totalOf(yesterday))})`;
+    $('send-yesterday').onclick = () => { $('settings').close(); present(yesterday); };
+  }
+  renderSettings();
+  $('settings').showModal();
+  setPace();
+}
+
+function renderSettings() {
+  $('sessions').replaceChildren(...today.sessions.map((s, i) => row(`Séance ${i + 1}`, `${pushups(s.count)} · ${duration(s.duration)}`)));
+  $('total').textContent = totalOf(today);
+  $('friend').value = settings.friend;
+  $('skeleton-on').checked = settings.skeleton;
+  $('auto-start').checked = settings.autoStart;
+  const stats = statsOf(days, new Date());
+  $('stats').replaceChildren(...[['Jours réussis', stats.done], ['Série en cours', stats.streak], ['Jours ratés', stats.missed], ['Pompes au total', stats.total]]
+    .map(([name, value]) => row(name, value, 'dt', 'dd')));
+  renderPush();
+}
+
+function row(name, value, first = 'span', second = 'span') {
+  const line = document.createElement('div');
+  line.className = 'row';
+  line.append(Object.assign(document.createElement(first), { textContent: name }), Object.assign(document.createElement(second), { textContent: value }));
+  return line;
+}
+
+async function renderPush(code) {
+  $('reminders').hidden = !canPush();
+  if ($('reminders').hidden) return;
+  code ??= await pushCode().catch(() => null);
+  $('enable-push').textContent = code ? 'Copier le code de ce téléphone' : 'Activer les rappels';
+  $('push-note').textContent = code
+    ? 'Rappels autorisés. Ce code est à ajouter une seule fois à la liste d’envoi.'
+    : 'Chaque soir à 20 h, un petit message si ta vidéo n’est pas partie.';
+  $('enable-push').onclick = async () => {
+    try {
+      if (code) {
+        await navigator.clipboard.writeText(code);
+        $('enable-push').textContent = 'Code copié ✓';
+      } else {
+        renderPush(await enablePush());
+      }
+    } catch (error) {
+      tell('Rappels non activés', error.message);
+    }
+  };
+}
+
+function adjust(delta) {
+  if (totalOf(today) + delta < 0) return;
+  today.adjustment += delta;
+  days[today.key] = today;
+  save(today);
+  renderSettings();
+  render();
+}
+
+function change(name, value) {
+  settings[name] = value;
+  store.setSetting(name, value);
+}
+
+// --- Démarrage -----------------------------------------------------------------------------
+
+function problem(title, text, retry) {
+  $('problem-title').textContent = title;
+  $('problem-text').textContent = text;
+  $('problem-retry').onclick = () => { $('problem').hidden = true; retry(); };
+  $('problem').hidden = false;
+}
+
+async function openCamera() {
+  if (!isSupported() || !navigator.mediaDevices) {
+    return problem('Mets ton iPhone à jour', 'L’app a besoin d’iOS 16.4 ou plus récent. Va dans Réglages › Général › Mise à jour logicielle.', () => location.reload());
+  }
+  try {
+    await camera.open();
+  } catch (error) {
+    if (error.name === 'NotAllowedError') {
+      problem('La caméra est bloquée', 'Sans elle, impossible de compter tes pompes. Touche Réessayer, puis Autoriser.', () => location.reload());
+    } else {
+      problem('La caméra ne démarre pas', `Vérifie ta connexion au premier lancement, puis réessaie. (${error.message ?? error})`, () => location.reload());
+    }
+  }
+}
+
+document.querySelectorAll('[data-icon]').forEach((element) => setIcon(element, element.dataset.icon));
+document.querySelectorAll('[data-close]').forEach((button) => { button.onclick = () => button.closest('dialog').close(); });
+document.querySelectorAll('dialog').forEach((dialog) => dialog.addEventListener('close', setPace));
+$('ready').addEventListener('close', () => $('preview').pause());
+$('record').onclick = () => (live ? stop() : start());
+$('send').onclick = tapSend;
+$('send-anyway').onclick = () => { $('incomplete').close(); present(today); };
+$('open-settings').onclick = openSettings;
+$('plus').onclick = () => adjust(1);
+$('minus').onclick = () => adjust(-1);
+$('friend').onchange = (event) => change('friend', event.target.value.trim());
+$('skeleton-on').onchange = (event) => change('skeleton', event.target.checked);
+$('auto-start').onchange = (event) => change('autoStart', event.target.checked);
+$('copy-url').onclick = async () => {
+  await navigator.clipboard.writeText(`webapp://${location.host}${location.pathname}`);
+  $('copy-url').textContent = 'Adresse copiée ✓';
+};
+
+// Appel, verrouillage, changement d'app : la séance est mise en pause et enregistrée.
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) return stop();
+  refreshDay();
+  if (status) await camera.wake().catch(() => location.reload());
+});
+
+navigator.serviceWorker?.register('sw.js', { type: 'module' }).catch(() => {});
+navigator.storage?.persist?.();
+
+days = await store.loadDays().catch(() => ({}));
+for (const name of Object.keys(settings)) settings[name] = (await store.getSetting(name).catch(() => null)) ?? settings[name];
+today = days[today.key] ??= today;
+render();
+store.purgeVideos(days, [today.key, keyOf(addDays(new Date(), -1))]).catch(() => {});
+
+const phone = /iPhone|iPad|Android/.test(navigator.userAgent);
+if (phone && !installed()) {
+  $('install').hidden = false;
+  $('skip-install').onclick = () => { $('install').hidden = true; openCamera(); };
+} else {
+  openCamera();
+}
