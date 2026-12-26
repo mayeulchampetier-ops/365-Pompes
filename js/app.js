@@ -12,7 +12,7 @@ const QUICK = '?filmer';
 
 const camera = new Camera($('video'), $('skeleton'));
 let days = {};
-let settings = { friend: '', skeleton: true, guideSeen: false };
+let settings = { friend: '', skeleton: true, knees: false, guideSeen: false };
 let today = newDay(keyOf(new Date()));
 /** Séance en cours : { session, recorder, since, before }, ou null. */
 let live = null;
@@ -69,8 +69,8 @@ function renderTime() {
 function hint() {
   if (busy) return 'Un instant…';
   if (!status) return 'Préparation de la caméra…';
-  if (live) return { nobody: 'Je ne te vois pas. Recule un peu.', noHands: 'Je ne vois pas tes mains. Recule un peu.' }[status] ?? '';
-  return status === 'up' || status === 'down' ? 'Je te vois ! Appuie sur Filmer.'
+  if (live) return { nobody: 'Je ne te vois pas. Recule un peu.', noHands: 'Je ne vois pas tes mains. Recule un peu.', knees: 'Genoux au sol : cette pompe ne compte pas.' }[status] ?? '';
+  return status !== 'nobody' && status !== 'noHands' ? 'Je te vois ! Appuie sur Filmer.'
     : 'Pose ton iPhone debout au sol, face à toi, à 1,50 m environ.';
 }
 
@@ -115,7 +115,7 @@ async function start() {
   const session = { id: crypto.randomUUID(), startedAt: Date.now(), duration: 0, count: 0, base: totalOf(today), marks: [], config: null };
   const before = filmedTime(today);
   try {
-    const recorder = await camera.start(session.id, { skeleton: settings.skeleton });
+    const recorder = await camera.start(session.id, { skeleton: settings.skeleton, knees: settings.knees });
     days[today.key] = today;
     today.sessions.push(session);
     live = { session, recorder, since: performance.now(), before };
@@ -294,6 +294,7 @@ function renderSettings() {
   $('total').textContent = totalOf(today);
   $('friend').value = settings.friend;
   $('skeleton-on').checked = settings.skeleton;
+  $('knees-on').checked = settings.knees;
   const stats = statsOf(days, new Date());
   $('stats').replaceChildren(...[['Jours réussis', stats.done], ['Série en cours', stats.streak], ['Jours ratés', stats.missed], ['Pompes au total', stats.total]]
     .map(([name, value]) => row(name, value, 'dt', 'dd')));
@@ -369,6 +370,7 @@ $('plus').onclick = () => adjust(1);
 $('minus').onclick = () => adjust(-1);
 $('friend').onchange = (event) => change('friend', event.target.value.trim());
 $('skeleton-on').onchange = (event) => change('skeleton', event.target.checked);
+$('knees-on').onchange = (event) => change('knees', event.target.checked);
 $('open-guide').onclick = () => { $('settings').close(); showGuide(); };
 $('make-shortcut').onclick = async () => {
   await navigator.clipboard.writeText(location.origin + location.pathname + QUICK).catch(() => {});

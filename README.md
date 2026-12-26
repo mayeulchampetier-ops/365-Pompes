@@ -30,6 +30,8 @@ bouton sur l'écran verrouillé.
 ## Bon à savoir
 
 - Les vidéos et les comptes restent sur le téléphone. Rien n'est envoyé ailleurs que par le bouton Envoyer.
+- Les pompes sur les genoux ne comptent pas. Pour que l'app les reconnaisse, pose l'iPhone au sol, bien en face.
+  Si elle se trompe, un réglage permet de les compter.
 - Effacer les données de Safari efface les comptes. Safari peut aussi le faire après sept jours sans ouvrir l'app.
 - N'utilise pas la navigation privée : rien n'y est conservé.
 

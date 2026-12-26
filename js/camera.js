@@ -13,7 +13,7 @@ export class Camera {
   /** Appelées à chaque pompe, avec son moment dans la séance, et à chaque changement de ce que la caméra voit. */
   onRep = () => {};
   onStatus = () => {};
-  /** 'nobody' | 'noHands' | 'up' | 'down', ou null tant que l'analyse n'est pas prête. */
+  /** 'nobody' | 'noHands' | 'knees' | 'up' | 'down', ou null tant que l'analyse n'est pas prête. */
   status = null;
   /** 'full' : tout. 'slow' : analyse ralentie, pendant un montage. 'off' : rien, écran masqué. */
   pace = 'full';
@@ -64,11 +64,11 @@ export class Camera {
   }
 
   /** Le compteur et le chronomètre ne sont pas filmés : le montage les dessine, bien nets. */
-  async start(id, { skeleton }) {
+  async start(id, { skeleton, knees }) {
     const { width, height } = videoSize(this.#video.videoWidth, this.#video.videoHeight, FILMED);
     Object.assign(this.#canvas, { width, height });
     const recorder = await Recorder.create(id, width, height);
-    this.#counter = new PushupCounter();
+    this.#counter = new PushupCounter({ refuseKnees: !knees });
     this.#session = { recorder, skeleton, origin: null };
     return recorder;
   }

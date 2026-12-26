@@ -47,16 +47,23 @@ test('personne à l’image', () => {
   assert.equal(counter.status, 'nobody');
 });
 
-// Points relevés par le modèle sur de vraies vidéos. Le nombre attendu est à la fin du nom du fichier.
-for (const file of readdirSync(new URL('./donnees/', import.meta.url))) {
-  test(`vraie vidéo : ${file}`, () => {
-    const { fps, aspect, points, images } = JSON.parse(readFileSync(new URL(`./donnees/${file}`, import.meta.url)));
-    const counter = new PushupCounter();
-    images.forEach((flat, i) => {
-      const pose = flat && Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0 }));
-      if (flat) points.forEach((p, k) => { pose[p] = { x: flat[3 * k], y: flat[3 * k + 1], visibility: flat[3 * k + 2] }; });
-      counter.process(pose, aspect, i / fps);
-    });
-    assert.equal(counter.count, Number(file.match(/(\d+)\.json$/)[1]));
+// Points relevés par le modèle sur de vraies vidéos, et sur un personnage 3D filmé comme par un iPhone au sol.
+function replay(file, tuning) {
+  const { fps, aspect, points, images } = JSON.parse(readFileSync(new URL(`./donnees/${file}`, import.meta.url)));
+  const counter = new PushupCounter(tuning);
+  images.forEach((flat, i) => {
+    const pose = flat && Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0 }));
+    if (flat) points.forEach((p, k) => { pose[p] = { x: flat[3 * k], y: flat[3 * k + 1], visibility: flat[3 * k + 2] }; });
+    counter.process(pose, aspect, i / fps);
   });
+  return counter.count;
 }
+
+// Le nombre de pompes attendu est à la fin du nom du fichier.
+for (const file of readdirSync(new URL('./donnees/', import.meta.url))) {
+  test(`relevé : ${file}`, () => assert.equal(replay(file), Number(file.match(/(\d+)\.json$/)[1])));
+}
+
+test('pompes sur les genoux acceptées si on le demande', () => {
+  assert.equal(replay('personnage-3d-sur-les-genoux-0.json', { refuseKnees: false }), 2);
+});

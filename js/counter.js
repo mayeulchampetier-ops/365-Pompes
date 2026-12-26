@@ -19,10 +19,15 @@ export const TUNING = {
   smoothing: 0.06,
   lostAfter: 1,
   handsVisible: 0.3,   // part des images de la pompe où une main doit être vue
+  refuseKnees: true,   // ne pas compter les pompes sur les genoux
+  lowLegs: 0.56,       // hauteur genoux + hanches au-dessus des mains, bras tendus, 1 étant les épaules :
+                       // 0,92 au moins dans les vraies vidéos de pompes, 0 à 0,5 le plus souvent à genoux
+  legSamples: 12,      // dernières images prises en compte
+  kneesNotice: 3,      // secondes d'affichage de l'avertissement
 };
 
 // Numéros des points du modèle MediaPipe Pose.
-const NOSE = 0, HIPS = [23, 24];
+const NOSE = 0, HIPS = [23, 24], KNEES = [25, 26];
 const ARMS = [[11, 13, 15], [12, 14, 16]];
 const USED = [NOSE, ...HIPS, ...ARMS.flat()];
 
@@ -39,7 +44,7 @@ function angle(a, b, c) {
 
 export class PushupCounter {
   count = 0;
-  /** 'nobody' | 'noHands' | 'up' | 'down' */
+  /** 'nobody' | 'noHands' | 'knees' | 'up' | 'down'. 'knees' : la dernière pompe a été refusée. */
   status = 'nobody';
 
   constructor(tuning = {}) {
@@ -47,7 +52,7 @@ export class PushupCounter {
     this.#reset();
   }
 
-  #rep; #arm; #points; #lastTime; #lastHands;
+  #rep; #arm; #points; #lastTime; #lastHands; #legs; #refused = -Infinity;
 
   #reset() {
     this.#rep = null;
@@ -55,6 +60,7 @@ export class PushupCounter {
     this.#points = {};
     this.#lastTime = null;
     this.#lastHands = -Infinity;
+    this.#legs = [];
   }
 
   /**
@@ -92,6 +98,7 @@ export class PushupCounter {
       if (shoulderY >= rep.top) rep = fresh();
     }
     this.#observe(rep, arms, shoulderY);
+    if (rep.downSince === null) this.#observeLegs(landmarks, arms, shoulderY);
 
     let counted = false;
     if (rep.downSince !== null) {
@@ -99,6 +106,12 @@ export class PushupCounter {
         rep = fresh(); // allongé trop longtemps : on repart de zéro
       } else if (shoulderY >= rep.bottom + t.rise * (rep.top - rep.bottom)) {
         counted = this.#isPushup(rep, time);
+        if (counted && t.refuseKnees && this.#onKnees()) {
+          counted = false;
+          this.#refused = time;
+        } else if (counted) {
+          this.#refused = -Infinity;
+        }
         rep = fresh();
       }
     } else if (shoulderY <= rep.top - t.drop * this.#arm) {
@@ -106,7 +119,7 @@ export class PushupCounter {
     }
 
     this.#rep = rep;
-    this.status = rep.downSince === null ? 'up' : 'down';
+    this.status = time - this.#refused < t.kneesNotice ? 'knees' : rep.downSince === null ? 'up' : 'down';
     if (counted) this.count++;
     return counted;
   }
@@ -150,6 +163,25 @@ export class PushupCounter {
       const hips = HIPS.map((i) => this.#points[i]).filter(Boolean).map((p) => p.y);
       rep.torso = hips.length ? (shoulderY - mean(hips)) / this.#arm : 0;
     }
+  }
+
+  /** Bras tendus, retient la hauteur des genoux et des hanches. De face, les jambes sont à moitié
+   *  cachées : le modèle en est peu sûr mais les place bien, sa certitude n'est donc pas exigée. */
+  #observeLegs(landmarks, arms, shoulderY) {
+    if (!arms.length) return;
+    const hands = mean(arms.map((a) => a.hand.y)), unit = shoulderY - hands;
+    if (unit < 0.6 * this.#arm) return;
+    const height = (ids) => mean(ids.map((i) => 1 - landmarks[i].y - hands)) / unit;
+    if (KNEES.some((i) => !(landmarks[i]?.y > 0 && landmarks[i].y < 1))) return;
+    this.#legs.push({ knees: height(KNEES), hips: height(HIPS) });
+    if (this.#legs.length > this.t.legSamples) this.#legs.shift();
+  }
+
+  /** Dans le doute, la pompe est acceptée. */
+  #onKnees() {
+    const legs = this.#legs;
+    return legs.length >= 4
+      && median(legs.map((l) => l.knees)) + median(legs.map((l) => l.hips)) < this.t.lowLegs;
   }
 
   /** Comparé à la position médiane : quelques images mal détectées ne faussent pas la mesure. */
