@@ -3,13 +3,18 @@
 // Principe : pendant une pompe, les épaules descendent puis remontent alors que les mains ne
 // bougent pas du sol. C'est vrai de face comme de profil, coudes écartés ou serrés. Toutes les
 // distances sont rapportées à la longueur du bras vue à l'image : l'éloignement ne change rien.
+//
+// Tout se mesure à partir du moment où les mains sont posées. Avant, on vient de toucher l'écran,
+// donc le bras paraît immense, puis on descend au sol, ce qui ressemble au début d'une pompe.
 
 /** Réglages, en longueurs de bras sauf mention contraire. */
 export const TUNING = {
   visibility: 0.5,     // certitude minimale d'un point pour s'en servir
-  drop: 0.28,          // descente minimale des épaules
+  drop: 0.26,          // descente minimale des épaules
   rise: 0.75,          // part de la descente à remonter pour valider
   handDrift: 0.25,     // écart moyen toléré des mains à leur position habituelle
+  moved: 0.6,          // au-delà, la main a changé de place : tout ce qui précède est oublié
+  memory: 12,          // secondes d'images gardées
   uprightTorso: 0.6,   // hauteur épaules-hanches d'une personne debout ou à genoux
   bentElbow: 125,      // degrés : preuve de flexion par l'angle du coude…
   lowShoulders: 0.65,  // …ou par la hauteur des épaules au-dessus des mains
@@ -35,6 +40,8 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
+const lengthOf = (a) => (a.elbow ? dist(a.shoulder, a.elbow) + dist(a.elbow, a.hand) : 0);
+
 function angle(a, b, c) {
   const u = { x: a.x - b.x, y: a.y - b.y }, v = { x: c.x - b.x, y: c.y - b.y };
   const norm = Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y);
@@ -52,11 +59,13 @@ export class PushupCounter {
     this.#reset();
   }
 
-  #rep; #arm; #points; #lastTime; #lastHands; #legs; #refused = -Infinity;
+  #rep; #arm; #trail; #repEnd; #points; #lastTime; #lastHands; #legs; #refused = -Infinity;
 
   #reset() {
     this.#rep = null;
     this.#arm = 0;
+    this.#trail = [];
+    this.#repEnd = -Infinity;
     this.#points = {};
     this.#lastTime = null;
     this.#lastHands = -Infinity;
@@ -82,12 +91,67 @@ export class PushupCounter {
 
     const arms = this.#arms();
     if (arms.length) this.#lastHands = time;
-    if (!this.#arm || time - this.#lastHands > 2) {
+    if (!(this.#arm || arms.some((a) => a.elbow)) || time - this.#lastHands > 2) {
       this.#rep = null;
       this.status = 'noHands';
       return false;
     }
 
+    if (this.#replant(time, arms)) {
+      // Les mains viennent de se poser : on relit seulement les images depuis ce moment.
+      this.#rep = null;
+      this.#legs = [];
+      for (const past of this.#trail) if (past.time > this.#repEnd) this.#step(past);
+    }
+    const now = { time, dt, shoulderY, arms, landmarks };
+    this.#trail.push(now);
+    this.#measureArm();
+    const counted = this.#step(now);
+    if (counted) this.#repEnd = time;
+    const rep = this.#rep;
+    this.status = time - this.#refused < t.kneesNotice ? 'knees' : rep.downSince === null ? 'up' : 'down';
+    if (counted) this.count++;
+    return counted;
+  }
+
+  /** Oublie les images d'avant le dernier déplacement des mains. Renvoie true s'il y en avait. */
+  #replant(time, arms) {
+    const trail = this.#trail;
+    while (trail.length && time - trail[0].time > this.t.memory) trail.shift();
+    if (!arms.length || !trail.length) return false;
+    // Taille du corps et place des mains en ce moment, sur les dernières 0,7 seconde. La largeur des
+    // épaules sert de repère quand les bras, pliés vers la caméra ou à moitié hors cadre, paraissent courts.
+    const recent = trail.filter((s) => time - s.time < 0.7).flatMap((s) => s.arms).concat(arms);
+    const [left, right] = [this.#points[11], this.#points[12]];
+    const size = Math.max(...recent.map(lengthOf), left && right ? 1.3 * dist(left, right) : 0);
+    if (!size) return false;
+    const home = {};
+    for (const { id } of arms) {
+      const path = recent.filter((a) => a.id === id).map((a) => a.hand);
+      home[id] = { x: median(path.map((h) => h.x)), y: median(path.map((h) => h.y)) };
+    }
+    // Cinq images de suite ailleurs : quelques images mal détectées ne suffisent pas.
+    for (let i = trail.length - 1, away = 0; i >= 0; i--) {
+      const known = trail[i].arms.filter((a) => home[a.id]);
+      if (!known.length) continue;
+      away = known.every((a) => dist(a.hand, home[a.id]) > this.t.moved * size) ? away + 1 : 0;
+      if (away === 5) {
+        trail.splice(0, i + 5);
+        this.#measureArm();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Le bras paraît plus court quand il pointe vers la caméra : on retient sa longueur maximale. */
+  #measureArm() {
+    this.#arm = Math.max(0, ...this.#trail.flatMap((s) => s.arms).map(lengthOf)) || this.#arm;
+  }
+
+  /** Avance d'une image dans la pompe en cours. Renvoie true si elle vient de se terminer. */
+  #step({ time, dt, shoulderY, arms, landmarks }) {
+    const t = this.t;
     const fresh = () => ({
       start: time, top: shoulderY, bottom: shoulderY, downSince: null, hands: {},
       frames: 0, withHands: 0, minElbow: 180, minHeight: 1, torso: 0,
@@ -97,34 +161,43 @@ export class PushupCounter {
       rep.top -= t.topLeak * this.#arm * dt;
       if (shoulderY >= rep.top) rep = fresh();
     }
-    this.#observe(rep, arms, shoulderY);
-    if (rep.downSince === null) this.#observeLegs(landmarks, arms, shoulderY);
+    this.#observe(rep, arms, shoulderY, time);
+    this.#observeLegs(landmarks, arms, shoulderY, time, rep.downSince === null ? 0.6 : 0.85);
 
     let counted = false;
     if (rep.downSince !== null) {
+      if (rep.bottomAt === time || shoulderY > rep.peak) rep.peak = shoulderY;
+      const swing = t.drop * this.#arm;
       if (time - rep.downSince > t.maxRep) {
         rep = fresh(); // allongé trop longtemps : on repart de zéro
       } else if (shoulderY >= rep.bottom + t.rise * (rep.top - rep.bottom)) {
-        counted = this.#isPushup(rep, time);
-        if (counted && t.refuseKnees && this.#onKnees()) {
-          counted = false;
-          this.#refused = time;
-        } else if (counted) {
-          this.#refused = -Infinity;
-        }
+        counted = this.#finish(rep, time);
         rep = fresh();
+      } else if (rep.peak - rep.bottom >= swing && rep.peak - shoulderY >= swing) {
+        // Remonté puis déjà redescendu, sans revenir au point de départ : on était parti de plus haut,
+        // en se mettant en position. La pompe est faite, et la suivante est commencée.
+        // Les jambes se jugent bras tendus, donc en haut de cette pompe, pas pendant la mise en place.
+        this.#legs = this.#legs.filter((l) => l.time > rep.bottomAt);
+        counted = this.#finish(rep, time);
+        rep = { ...fresh(), top: rep.peak, downSince: time, bottomAt: time, peak: shoulderY };
       }
     } else if (shoulderY <= rep.top - t.drop * this.#arm) {
       rep.downSince = time;
+      rep.peak = shoulderY;
     }
-
     this.#rep = rep;
-    this.status = time - this.#refused < t.kneesNotice ? 'knees' : rep.downSince === null ? 'up' : 'down';
-    if (counted) this.count++;
     return counted;
   }
 
-  /** Lisse les points, met à jour la longueur du bras, renvoie la hauteur des épaules (vers le haut). */
+  /** Vraie pompe ? Retient aussi le refus d'une pompe sur les genoux. */
+  #finish(rep, time) {
+    if (!this.#isPushup(rep, time)) return false;
+    const refused = this.t.refuseKnees && this.#onKnees();
+    this.#refused = refused ? time : -Infinity;
+    return !refused;
+  }
+
+  /** Lisse les points, renvoie la hauteur des épaules (vers le haut). */
   #update(landmarks, aspect, dt) {
     const seen = (i) => landmarks[i] && (landmarks[i].visibility ?? 1) >= this.t.visibility;
     if (!seen(11) && !seen(12)) return null;
@@ -136,10 +209,6 @@ export class PushupCounter {
       next[i] = old ? { x: old.x + weight * (p.x - old.x), y: old.y + weight * (p.y - old.y) } : p;
     }
     this.#points = next;
-
-    // Le bras paraît plus court quand il pointe vers la caméra : on retient sa longueur maximale.
-    const lengths = this.#arms().filter((a) => a.elbow).map((a) => dist(a.shoulder, a.elbow) + dist(a.elbow, a.hand));
-    this.#arm = Math.max(0, ...lengths, this.#arm * Math.exp(-dt / 30));
     return mean([next[11], next[12]].filter(Boolean).map((p) => p.y));
   }
 
@@ -150,7 +219,7 @@ export class PushupCounter {
       .map(([s, e, h]) => ({ id: h, shoulder: p[s], elbow: p[e], hand: p[h] }));
   }
 
-  #observe(rep, arms, shoulderY) {
+  #observe(rep, arms, shoulderY, time) {
     rep.frames++;
     if (arms.length) rep.withHands++;
     for (const { id, shoulder, elbow, hand } of arms) {
@@ -160,6 +229,7 @@ export class PushupCounter {
     }
     if (shoulderY <= rep.bottom) {
       rep.bottom = shoulderY;
+      rep.bottomAt = time;
       const hips = HIPS.map((i) => this.#points[i]).filter(Boolean).map((p) => p.y);
       rep.torso = hips.length ? (shoulderY - mean(hips)) / this.#arm : 0;
     }
@@ -167,13 +237,13 @@ export class PushupCounter {
 
   /** Bras tendus, retient la hauteur des genoux et des hanches. De face, les jambes sont à moitié
    *  cachées : le modèle en est peu sûr mais les place bien, sa certitude n'est donc pas exigée. */
-  #observeLegs(landmarks, arms, shoulderY) {
+  #observeLegs(landmarks, arms, shoulderY, time, straight) {
     if (!arms.length) return;
     const hands = mean(arms.map((a) => a.hand.y)), unit = shoulderY - hands;
-    if (unit < 0.6 * this.#arm) return;
+    if (unit < straight * this.#arm) return;
     const height = (ids) => mean(ids.map((i) => 1 - landmarks[i].y - hands)) / unit;
     if (KNEES.some((i) => !(landmarks[i]?.y > 0 && landmarks[i].y < 1))) return;
-    this.#legs.push({ knees: height(KNEES), hips: height(HIPS) });
+    this.#legs.push({ time, knees: height(KNEES), hips: height(HIPS) });
     if (this.#legs.length > this.t.legSamples) this.#legs.shift();
   }
 

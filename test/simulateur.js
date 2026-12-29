@@ -42,6 +42,31 @@ export class Simulator {
     return this.project(body, 2.4);
   }
 
+  /** Les 4 secondes d'avant la première pompe `first` : doigt sur l'écran, recul, puis descente au sol. */
+  settling(first) {
+    const aspect = 9 / 16, mid = (k) => (first[11][k] + first[12][k]) / 2;
+    const width = Math.max(0.06, 0.45 * Math.hypot((first[11].x - first[15].x) * aspect, first[11].y - first[15].y));
+    const body = (cx, top, size, reach) => {
+      const points = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0 }));
+      const put = (i, x, y) => {
+        const p = { x: cx + x * size / aspect, y: top + y * size };
+        points[i] = { ...p, visibility: p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1 ? 0.95 : 0.2 };
+      };
+      put(0, 0, -0.6);
+      for (const [k, s, e, w, hip, knee] of SIDES) {
+        const lift = k > 0 ? reach : 0;
+        put(s, 0.5 * k, 0); put(e, 0.6 * k, 0.75); put(w, 0.55 * k - 0.5 * lift, 1.5 - lift);
+        put(hip, 0.3 * k, 1.5); put(knee, 0.35 * k, 2.5);
+      }
+      return points;
+    };
+    const move = (a, b, n) => Array.from({ length: n }, (_, i) => a.map((p, j) => ({
+      x: p.x + (b[j].x - p.x) * i / n, y: p.y + (b[j].y - p.y) * i / n, visibility: Math.min(p.visibility, b[j].visibility),
+    })));
+    const near = body(0.5, 0.35, 2.6 * width, 1), kneeling = body(mid('x'), Math.max(0.12, mid('y') - 1.3 * width), width, 0);
+    return [...move(near, near, 15), ...move(near, kneeling, 20), ...move(kneeling, kneeling, 10), ...move(kneeling, first, 12), ...move(first, first, 8)];
+  }
+
   frames(duration, from, make) {
     return Array.from({ length: Math.floor(duration * this.fps) }, (_, i) => [make(i / this.fps), from + i / this.fps]);
   }

@@ -48,14 +48,16 @@ test('personne à l’image', () => {
 });
 
 // Points relevés par le modèle sur de vraies vidéos, et sur un personnage 3D filmé comme par un iPhone au sol.
-function replay(file, tuning) {
+function replay(file, tuning, settling = false) {
   const { fps, aspect, points, images } = JSON.parse(readFileSync(new URL(`./donnees/${file}`, import.meta.url)));
   const counter = new PushupCounter(tuning);
-  images.forEach((flat, i) => {
+  const poses = images.map((flat) => {
     const pose = flat && Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0 }));
     if (flat) points.forEach((p, k) => { pose[p] = { x: flat[3 * k], y: flat[3 * k + 1], visibility: flat[3 * k + 2] }; });
-    counter.process(pose, aspect, i / fps);
+    return pose;
   });
+  const before = settling ? new Simulator().settling(poses.find(Boolean)) : [];
+  [...before, ...poses].forEach((pose, i) => counter.process(pose, aspect, i / fps));
   return counter.count;
 }
 
@@ -66,4 +68,18 @@ for (const file of readdirSync(new URL('./donnees/', import.meta.url))) {
 
 test('pompes sur les genoux acceptées si on le demande', () => {
   assert.equal(replay('personnage-3d-sur-les-genoux-0.json', { refuseKnees: false }), 2);
+});
+
+test('les premières pompes comptent, juste après avoir touché l’écran et s’être mis en place', () => {
+  for (const view of ['front', 'side']) for (const period of [1.2, 1.8, 3]) {
+    const sim = new Simulator({ view }), reps = sim.reps(12, { period }).map(([pose]) => pose);
+    const frames = [...sim.settling(sim.pushup(1)), ...reps].map((pose, i) => [pose, i / 15]);
+    assert.equal(count(frames), 12, `${view} ${period}s`);
+  }
+  assert.equal(replay('pompes-de-face-11.json', {}, true), 11);
+  assert.equal(replay('pompes-de-profil-3.json', {}, true), 3);
+});
+test('se mettre en place sans faire de pompe ne compte pas', () => {
+  const sim = new Simulator(), frames = sim.settling(sim.pushup(1));
+  assert.equal(count(frames.map((pose, i) => [pose, i / 15])), 0);
 });
